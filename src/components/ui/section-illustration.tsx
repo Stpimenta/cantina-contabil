@@ -7,6 +7,7 @@ const illustrations = {
   movimentacoes: "/illustrations/empty-states/movimentacoes.svg",
   eventos: "/illustrations/empty-states/eventos.svg",
   pedidos: "/illustrations/empty-states/pedidos.svg",
+  rotas: "/illustrations/empty-states/rotas.svg",
   insumos: "/illustrations/empty-states/insumos.svg",
   historico: "/illustrations/empty-states/historico.svg",
 } as const;

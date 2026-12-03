@@ -1,4 +1,7 @@
-import { presentBusinessFailure } from "@/presentation/errors/present-business-failure";
+import {
+  presentBusinessFailure,
+  presentInfrastructureFailure,
+} from "@/presentation/errors/present-business-failure";
 import { failure, type Result } from "./application-error";
 import { InfrastructureError } from "./infrastructure-error";
 import { BusinessError } from "./business-error";
@@ -21,7 +24,10 @@ export function handleFailure<T>(
         : "UNEXPECTED_ERROR",
     category:
       error instanceof InfrastructureError ? "unavailable" : "unexpected",
-    message,
+    message:
+      error instanceof InfrastructureError
+        ? presentInfrastructureFailure(error, message)
+        : message,
     reference,
   });
 }

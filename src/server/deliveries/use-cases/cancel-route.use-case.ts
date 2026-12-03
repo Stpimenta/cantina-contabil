@@ -37,7 +37,11 @@ export class CancelRouteUseCase {
       current.fingerprint === fingerprint
     )
       return current;
-    if (current.cancelled || current.version !== data.version)
+    if (
+      current.cancelled ||
+      current.finalizedAt ||
+      current.version !== data.version
+    )
       return deliveryChanged();
     const orders = await this.repo.orders(event.id, id);
     if (orders.some((o) => o.fulfilled)) return deliveryChanged();

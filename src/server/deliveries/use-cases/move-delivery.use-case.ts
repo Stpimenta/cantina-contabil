@@ -31,6 +31,8 @@ export class MoveDeliveryUseCase {
     if (
       from.cancelled ||
       to.cancelled ||
+      from.finalizedAt ||
+      to.finalizedAt ||
       from.version !== data.fromVersion ||
       to.version !== data.toVersion ||
       !from.orderIds.includes(data.orderId)

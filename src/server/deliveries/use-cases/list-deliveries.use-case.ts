@@ -28,6 +28,7 @@ export class ListDeliveriesUseCase {
       eventName: event.name,
       writable,
       settings,
+      unassignedCount: await this.repo.unassignedCount(event.id),
       drivers: (await this.repo.drivers()).filter(
         (d) => writable || settings?.driverIds.includes(d.id),
       ),

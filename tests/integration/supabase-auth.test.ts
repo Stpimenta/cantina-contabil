@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { SupabaseAuthRepository } from "@/server/auth/infrastructure/supabase-auth.repository";
 import { InfrastructureError } from "@/shared/errors/infrastructure-error";
+import { handleFailure } from "@/shared/errors/handle-failure";
 
 const user = {
   id: "ec23f39f-c805-48c1-8aad-929264d2d788",
@@ -56,7 +57,10 @@ describe("Supabase Auth com transporte controlado", () => {
     const request = vi
       .fn<typeof fetch>()
       .mockResolvedValueOnce(
-        Response.json({ error_code: "email_exists", code: 422 }, { status: 422 }),
+        Response.json(
+          { error_code: "email_exists", code: 422 },
+          { status: 422 },
+        ),
       )
       .mockResolvedValueOnce(
         Response.json({
@@ -260,6 +264,78 @@ describe("Supabase Auth com transporte controlado", () => {
         status,
       });
       expect(h.request).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it.each([
+    [
+      429,
+      "O limite de envios de e-mail foi atingido no momento. Aguarde alguns minutos, confira sua caixa de entrada ou spam e tente novamente.",
+    ],
+    [
+      500,
+      "O servidor de e-mail está indisponível no momento. Aguarde alguns instantes e tente novamente.",
+    ],
+  ])(
+    "sinaliza falha amigável de e-mail em recover HTTP %s mantendo SERVICE_UNAVAILABLE e referência",
+    async (status, expectedMessage) => {
+      const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+      try {
+        const h = harness({ msg: "private provider message" }, status);
+        let caught: unknown;
+        try {
+          await h.repository.recover(
+            user.email,
+            "http://localhost:5174/auth/confirm",
+          );
+        } catch (error) {
+          caught = error;
+        }
+        expect(caught).toBeInstanceOf(InfrastructureError);
+        expect(caught).toMatchObject({
+          service: "supabase-email",
+          status,
+        });
+
+        const result = handleFailure(
+          "auth.login",
+          "Não foi possível entrar agora. Tente novamente em instantes.",
+          caught,
+        );
+        expect(result.ok).toBe(false);
+        if (!result.ok) {
+          expect(result.error.code).toBe("SERVICE_UNAVAILABLE");
+          expect(result.error.category).toBe("unavailable");
+          expect(result.error.reference).toBeTruthy();
+          expect(result.error.message).toBe(expectedMessage);
+          expect(result.error.message).not.toContain(
+            "private provider message",
+          );
+        }
+      } finally {
+        spy.mockRestore();
+      }
+    },
+  );
+
+  it.each([429, 503])(
+    "identifica falha de envio de e-mail em invite HTTP %s",
+    async (status) => {
+      const request = vi.fn<typeof fetch>(async () =>
+        Response.json({ msg: "private provider message" }, { status }),
+      );
+      const repository = new SupabaseAuthRepository(
+        "https://auth.example.invalid",
+        "public",
+        request,
+        "admin-secret",
+      );
+      await expect(
+        repository.invite(user.email, "http://localhost:5174/auth/confirm"),
+      ).rejects.toMatchObject({
+        service: "supabase-email",
+        status,
+      });
     },
   );
 

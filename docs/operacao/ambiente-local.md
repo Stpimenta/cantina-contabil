@@ -30,7 +30,7 @@ Compila o aplicativo localmente e executa o bundle com Wrangler/Miniflare. **Nã
 
 - Aplicativo no runtime Workers: http://localhost:8787
 - Local Explorer para D1 e recursos locais: http://localhost:8787/cdn-cgi/local/explorer
-- Inspector para debug: http://127.0.0.1:9229
+- Inspector para debug: http://127.0.0.1:9231
 
 Essa prévia usa o mesmo D1 local do Next. O Next atualiza automaticamente ao salvar; o Worker serve o bundle compilado na inicialização. Para atualizar esse bundle após editar, encerre e reinicie `npm run dev` (ou `dev:worker`, quando usado isoladamente). Ctrl+C em `npm run dev` encerra os dois servidores. O terminal informa os links; aguarde as mensagens de pronto antes de acessar.
 
@@ -43,7 +43,7 @@ Abra a pasta do projeto no VS Code e vá a Executar e Depurar:
 - **Local: Next.js e navegador**: F5 inicia o ambiente, conecta o debugger aos processos Node e abre Chrome ao ficar pronto. Use essa opção para depurar use cases, Server Actions e componentes. Pare um `npm run dev` existente antes de iniciar outro pela mesma porta.
 - **Local: navegador (servidor já iniciado)**: depura os componentes do navegador usando o ambiente já aberto na porta 5174.
 - **Local: anexar ao servidor Next.js**: execute `npm run dev:debug` primeiro; depois selecione essa configuração para conectar na porta 9230.
-- **Local: anexar ao Worker / Miniflare**: execute `npm run dev` (ou `dev:worker` isolado) primeiro; depois conecte o debugger à porta 9229. Essa opção inspeciona o bundle compilado e o runtime Workers.
+- **Local: anexar ao Worker / Miniflare**: execute `npm run dev` (ou `dev:worker` isolado) primeiro; depois conecte o debugger à porta 9231. Essa opção inspeciona o bundle compilado e o runtime Workers.
 
 Configurações compartilhadas em `.vscode/launch.json`. Usa os depuradores JavaScript já incluídos no VS Code; o navegador Chrome precisa estar instalado para as opções de navegador.
 

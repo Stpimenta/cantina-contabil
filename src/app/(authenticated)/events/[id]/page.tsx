@@ -120,7 +120,7 @@ export default async function EventPage({
                       className: styles.commandsAction,
                     })}
                   >
-                    Rotas de entrega
+                    Rotas
                   </Link>
                 )}
                 {result.value.event.canteenEnabled && (

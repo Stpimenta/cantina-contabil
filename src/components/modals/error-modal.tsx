@@ -30,16 +30,18 @@ export function ErrorModal({
     <Modal
       open={!!error && !expired}
       title={
-        error?.category === "forbidden"
-          ? "Acesso não permitido"
-          : "Não foi possível continuar"
+        onConfirmStock
+          ? "Estoque insuficiente"
+          : error?.category === "forbidden"
+            ? "Acesso não permitido"
+            : "Não foi possível continuar"
       }
       onClose={() => {
         if (!busy) onClose();
       }}
       footer={
         <>
-          {error && (
+          {error && !onConfirmStock && (
             <CopyButton
               key={`${error.code}:${error.reference ?? ""}`}
               text={[
@@ -71,12 +73,13 @@ export function ErrorModal({
         </>
       }
     >
-      <p>{error?.message}</p>
-      {onConfirmStock && (
+      {onConfirmStock ? (
         <p>
-          Ao adicionar tudo e salvar, você confirma que as quantidades em falta
-          já existem fisicamente no estoque.
+          Confirme se as quantidades em falta já existem fisicamente para
+          adicionar ao estoque e salvar.
         </p>
+      ) : (
+        <p>{error?.message}</p>
       )}
       {!!error?.stockShortages?.length && (
         <ul

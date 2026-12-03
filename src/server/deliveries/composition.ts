@@ -11,17 +11,20 @@ import { SaveDriverUseCase } from "./use-cases/save-driver.use-case";
 import { SaveDeliverySettingsUseCase } from "./use-cases/save-delivery-settings.use-case";
 import { SaveRouteUseCase } from "./use-cases/save-route.use-case";
 import { StartRouteUseCase } from "./use-cases/start-route.use-case";
+import { FinalizeRouteUseCase } from "./use-cases/finalize-route.use-case";
 import { CancelRouteUseCase } from "./use-cases/cancel-route.use-case";
 import { ListDriverDeliveriesUseCase } from "./use-cases/list-driver-deliveries.use-case";
 import { ListDeliveryCandidatesUseCase } from "./use-cases/list-delivery-candidates.use-case";
 import { MoveDeliveryUseCase } from "./use-cases/move-delivery.use-case";
 import { DeliverOrderUseCase } from "./use-cases/deliver-order.use-case";
+import { ReorderDriverRouteUseCase } from "./use-cases/reorder-driver-route.use-case";
 import { CreateDeliveryAccessUseCase } from "./use-cases/create-delivery-access.use-case";
 import { RevokeDeliveryAccessUseCase } from "./use-cases/revoke-delivery-access.use-case";
 export function createDeliveries() {
   const db = createDatabase(),
     repo = new D1DeliveryRepository(db),
     events = new D1EventRepository(db),
+    shared = new D1SharedStockRepository(db),
     auth = new ResolveDeliveryAccessUseCase(repo, events, credentialCodec);
   return {
     list: new ListDeliveriesUseCase(repo, events),
@@ -29,16 +32,13 @@ export function createDeliveries() {
     candidates: new ListDeliveryCandidatesUseCase(repo, events),
     driver: new SaveDriverUseCase(repo, events),
     settings: new SaveDeliverySettingsUseCase(repo, events),
-    saveRoute: new SaveRouteUseCase(repo, events),
+    saveRoute: new SaveRouteUseCase(repo, events, shared),
     start: new StartRouteUseCase(repo, events),
+    finalize: new FinalizeRouteUseCase(repo, events),
     cancel: new CancelRouteUseCase(repo, events),
     move: new MoveDeliveryUseCase(repo, events),
-    deliver: new DeliverOrderUseCase(
-      repo,
-      events,
-      auth,
-      new D1SharedStockRepository(db),
-    ),
+    deliver: new DeliverOrderUseCase(repo, events, auth, shared),
+    reorderRoute: new ReorderDriverRouteUseCase(repo, auth),
     createAccess: new CreateDeliveryAccessUseCase(
       repo,
       events,

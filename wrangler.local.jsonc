@@ -61,6 +61,6 @@
     "ip": "127.0.0.1",
     "port": 8787,
     "inspector_ip": "127.0.0.1",
-    "inspector_port": 9229,
+    "inspector_port": 9231,
   },
 }

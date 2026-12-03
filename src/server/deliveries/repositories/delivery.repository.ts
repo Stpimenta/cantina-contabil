@@ -4,6 +4,7 @@ import type { DeliveryOrder } from "../models/delivery-order.model";
 import type { DeliverySettings } from "../models/delivery-settings.model";
 import type { DeliveryAccess } from "../models/delivery-access.model";
 import type { DeliveryPage } from "../models/delivery-page.model";
+import type { StockEntry } from "@/server/products/models/stock-entry.model";
 export interface DeliveryRepository {
   drivers(): Promise<Driver[]>;
   saveDriver(driver: Driver, expected: number): Promise<boolean>;
@@ -19,13 +20,19 @@ export interface DeliveryRepository {
     driverId?: string,
   ): Promise<DeliveryPage<DeliveryRoute>>;
   orders(eventId: string, routeId: string): Promise<DeliveryOrder[]>;
+  unassignedCount(eventId: string): Promise<number>;
   candidates(
     eventId: string,
     query: string,
     page: number,
   ): Promise<DeliveryPage<DeliveryOrder>>;
+  activeRoutePendingQuantities(
+    eventId: string,
+    excludeRouteId?: string,
+  ): Promise<{ productId: string; quantity: number }[]>;
   saveRoutes(
     routes: { value: DeliveryRoute; expected: number }[],
+    additions?: (StockEntry & { expectedPhysical: number })[],
   ): Promise<boolean>;
   accessByCredential(hash: string): Promise<DeliveryAccess | null>;
   accessByLink(hash: string): Promise<DeliveryAccess | null>;

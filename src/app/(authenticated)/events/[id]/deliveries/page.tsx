@@ -6,7 +6,7 @@ import { PageFailure } from "@/components/ui/page-failure";
 import { PageHeader } from "@/components/layout/page-header";
 import { Breadcrumbs } from "@/components/layout/breadcrumbs";
 import { DeliveryManager } from "@/presentation/deliveries/components/delivery-manager";
-export const metadata = { title: "Rotas de entrega" };
+export const metadata = { title: "Rotas" };
 export default async function DeliveriesPage({
   params,
   searchParams,
@@ -40,20 +40,21 @@ export default async function DeliveriesPage({
             label: result.ok ? result.value.eventName : "Evento",
             href: `/events/${id}`,
           },
-          { label: "Rotas de entrega" },
+          { label: "Rotas" },
         ]}
-      />
-      <PageHeader
-        icon="calendar"
-        title="Rotas de entrega"
-        description={
-          result.ok ? `Evento: ${result.value.eventName}` : "Entregas do evento"
-        }
       />
       {result.ok ? (
         <DeliveryManager board={result.value} />
       ) : (
-        <PageFailure error={result.error} />
+        <>
+          <PageHeader
+            icon="route"
+            title="Rotas"
+            description="Entregas do evento"
+            hideDescriptionOnMobile
+          />
+          <PageFailure error={result.error} />
+        </>
       )}
     </div>
   );

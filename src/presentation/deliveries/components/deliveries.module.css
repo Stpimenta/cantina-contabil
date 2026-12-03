@@ -1,13 +1,17 @@
 .shell {
   max-width: var(--content-width);
-  margin: 0 auto;
+  margin-inline: auto;
   padding: var(--space-12);
 }
-.section {
+
+.routeCard {
   display: grid;
-  gap: var(--space-4);
+  gap: var(--space-3);
+  padding-bottom: var(--space-4);
+  border-bottom: var(--border-width) solid var(--color-border);
   min-width: 0;
 }
+
 .row {
   display: flex;
   align-items: flex-start;
@@ -15,56 +19,772 @@
   gap: var(--space-3);
   min-width: 0;
 }
+
+.sectionHeader,
+.accessHeading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.sectionHeader h3,
+.accessHeading h3 {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.routeFields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.routeSection {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  margin-top: var(--space-2);
+  padding-top: var(--space-6);
+  border-top: var(--border-width) solid var(--color-border);
+  min-width: 0;
+}
+
+.routeSectionTitle {
+  font-size: var(--font-base);
+  font-weight: var(--weight-semibold);
+  color: var(--color-text);
+  margin: 0;
+}
+
+.routeStopList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.routeStopListDragging {
+  user-select: none;
+}
+
+.routeStop {
+  background: var(--color-background);
+  border: var(--border-width) solid transparent;
+  border-radius: var(--radius-panel);
+  padding: var(--space-4);
+  min-width: 0;
+  transition:
+    background-color var(--duration-fast) ease,
+    border-color var(--duration-fast) ease,
+    box-shadow var(--duration-fast) ease;
+  animation: stopEnter 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.routeStopDragging {
+  background: var(--color-surface-muted);
+  border: var(--border-width) dashed var(--color-secondary);
+  box-shadow: none;
+  animation: none;
+}
+
+.routeStopDragging > * {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.routeStopGhost {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: var(--ghost-w, auto);
+  transform: translate3d(var(--ghost-x, 0px), var(--ghost-y, 0px), 0)
+    scale(1.02);
+  background: var(--color-surface);
+  border: var(--border-width) solid var(--color-primary);
+  border-radius: var(--radius-panel);
+  padding: var(--space-4);
+  box-shadow: var(--shadow-overlay);
+  pointer-events: none;
+  z-index: var(--z-modal);
+  will-change: transform;
+}
+
+.routeStopGhost .dragHandle {
+  color: var(--color-primary);
+}
+
+.routeStopGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: var(--space-3);
+  row-gap: var(--space-1);
+  align-items: start;
+  min-width: 0;
+}
+
+.dragHandle {
+  grid-column: 2;
+  grid-row: 2;
+  align-self: center;
+  justify-self: center;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--control-height);
+  min-height: var(--control-height);
+  margin-inline-end: calc(-1 * var(--space-2));
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--color-text-muted);
+  cursor: grab;
+  touch-action: none;
+  transition:
+    background-color var(--duration-fast) ease,
+    color var(--duration-fast) ease;
+}
+
+.dragHandle:hover:not(:disabled) {
+  background: var(--color-surface-muted);
+  color: var(--color-text);
+}
+
+.dragHandle:active:not(:disabled),
+.routeStopDragging .dragHandle {
+  cursor: grabbing;
+  color: var(--color-primary);
+}
+
+.dragHandle:disabled {
+  opacity: var(--opacity-disabled);
+  cursor: default;
+}
+
+.routeStopTitle {
+  grid-column: 1;
+  grid-row: 1;
+  align-self: center;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.routeStopMeta {
+  grid-column: 1;
+  grid-row: 2;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.routeStopRemove {
+  grid-column: 2;
+  grid-row: 1;
+  align-self: start;
+  justify-self: center;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--control-height);
+  margin-inline-end: calc(-1 * var(--space-2));
+  flex-shrink: 0;
+}
+
+.routeStopRemoveButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  margin-top: calc(-1 * var(--space-1));
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--color-text-muted);
+  cursor: pointer;
+  transition:
+    background-color var(--duration-fast) ease,
+    color var(--duration-fast) ease;
+}
+
+.routeStopRemoveButton svg {
+  width: var(--font-base);
+  height: var(--font-base);
+}
+
+.routeStopRemoveButton:hover:not(:disabled),
+.routeStopRemoveButton:focus-visible:not(:disabled) {
+  background: var(--color-surface-muted);
+  color: var(--color-danger);
+}
+
+.routeStopRemoveButton:disabled {
+  opacity: var(--opacity-disabled);
+  cursor: default;
+}
+
+@keyframes stopEnter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.routeEmpty {
+  background: var(--color-background);
+  border-radius: var(--radius-panel);
+  padding: var(--space-4);
+  min-width: 0;
+}
+
+.modalSearch {
+  position: relative;
+  display: flex;
+  align-items: center;
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-pill);
+  background: var(--color-background);
+  transition: border-color var(--duration-fast) ease;
+  min-width: 0;
+}
+
+.modalSearch:focus-within {
+  border-color: var(--color-secondary);
+  background: var(--color-surface);
+  box-shadow: 0 0 0 var(--border-width) var(--color-secondary);
+}
+
+.modalSearch[aria-busy="true"]::after {
+  content: "";
+  position: absolute;
+  inset-inline: var(--space-4);
+  bottom: 0;
+  height: var(--focus-width);
+  border-radius: var(--radius-pill);
+  background: var(--color-primary);
+  pointer-events: none;
+  animation: modalSearching 1s ease-in-out infinite alternate;
+}
+
+@keyframes modalSearching {
+  from {
+    opacity: 0.3;
+    transform: scaleX(0.25);
+  }
+  to {
+    opacity: 1;
+    transform: scaleX(1);
+  }
+}
+
+.modalSearchIcon {
+  position: absolute;
+  inset-inline-start: var(--space-4);
+  display: inline-flex;
+  align-items: center;
+  color: var(--color-text-muted);
+  pointer-events: none;
+}
+
+.modalSearchInput {
+  display: block;
+  width: 100%;
+  height: var(--control-height);
+  padding-inline-start: calc(
+    var(--space-4) + var(--icon-size) + var(--space-2)
+  );
+  padding-inline-end: var(--space-4);
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--color-text);
+  min-width: 0;
+}
+
+.modalSearchInput:focus-visible {
+  outline: none;
+}
+
+.modalSearchInput::-webkit-search-cancel-button {
+  -webkit-appearance: none;
+}
+
+.modalSearch:has(.modalSearchClear) .modalSearchInput {
+  padding-inline-end: calc(var(--control-height) + var(--space-1));
+}
+
+.modalSearchClear {
+  position: absolute;
+  inset-inline-end: 0;
+}
+
+.candidateList {
+  list-style: none;
+  margin: 0;
+  padding: var(--space-1) 0 0;
+  min-width: 0;
+}
+
+.candidateItem {
+  display: grid;
+  grid-template-rows: 1fr;
+  opacity: 1;
+  transition:
+    grid-template-rows 220ms cubic-bezier(0.4, 0, 0.2, 1),
+    opacity 180ms ease,
+    transform 220ms cubic-bezier(0.4, 0, 0.2, 1);
+  min-width: 0;
+}
+
+.candidateLeaving {
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transform: translateY(-6px);
+  pointer-events: none;
+}
+
+.candidateInner {
+  min-height: 0;
+  overflow: hidden;
+}
+
+.candidateRow {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding-block: var(--space-4);
+  border-bottom: var(--border-width) solid var(--color-border);
+  transition: border-color 180ms ease;
+  min-width: 0;
+}
+
+.candidateItem:first-child .candidateRow {
+  padding-top: var(--space-2);
+}
+
+.candidateItem:last-child .candidateRow,
+.candidateLeaving .candidateRow {
+  border-bottom-color: transparent;
+}
+
+.candidateItem:last-child .candidateRow {
+  padding-bottom: 0;
+}
+
 .content {
   min-width: 0;
   flex: 1;
   overflow-wrap: anywhere;
 }
+
 .controls {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
 }
+
 .stop {
   padding-block: var(--space-4);
   border-bottom: var(--border-width) solid var(--color-border);
   min-width: 0;
 }
+
+.stop:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+
+.stopTop,
+.stopHeader {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.stopActions {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.statusLine {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.statusLine > svg {
+  flex-shrink: 0;
+}
+
+.waiting {
+  color: var(--color-text);
+  font-weight: var(--weight-semibold);
+}
+
+.statusActive {
+  color: var(--color-primary);
+  font-weight: var(--weight-semibold);
+}
+
+.progressCount,
+.quantity {
+  font-weight: var(--weight-semibold);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.items {
+  margin: 0;
+  padding-left: var(--space-4);
+}
+
 .address {
   white-space: pre-line;
   overflow-wrap: anywhere;
 }
+
+.addressRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.liveOffline {
+  font-size: var(--font-sm);
+  color: var(--color-danger);
+  margin: 0;
+}
+
+.driverRouteSection {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding-top: var(--space-4);
+  border-top: var(--border-width) solid var(--color-border);
+  min-width: 0;
+}
+
+.driverRouteSection:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.driverRouteHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.driverRouteHeader h2 {
+  margin: 0;
+  font-size: var(--font-lg);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.driverStopCard {
+  background: var(--color-surface);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-panel);
+  padding: var(--space-4);
+  min-width: 0;
+  transition:
+    background-color var(--duration-fast) ease,
+    border-color var(--duration-fast) ease,
+    box-shadow var(--duration-fast) ease,
+    opacity var(--duration-fast) ease;
+}
+
+.driverStopDone {
+  background: var(--color-background);
+  opacity: 0.78;
+}
+
+.driverStopGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-2);
+  align-items: center;
+  min-width: 0;
+}
+
+.driverStopContent {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.driverQuantities {
+  font-size: var(--font-sm);
+  color: var(--color-text);
+  margin: 0;
+}
+
+.driverActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  padding-top: var(--space-2);
+}
+
+.modalRouteBody {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.modalRouteSummary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding-bottom: var(--space-3);
+  border-bottom: var(--border-width) solid var(--color-border);
+  min-width: 0;
+}
+
+.modalStopList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.modalStop {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-3) var(--space-4);
+  background: var(--color-background);
+  border-radius: var(--radius-panel);
+  min-width: 0;
+}
+
+.modalStopHeader {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.modalStopStatus {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.modalStopNote {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.modalStopActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  padding-top: var(--space-2);
+}
+
+.driverDragHandle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--control-height);
+  min-height: var(--control-height);
+  margin-inline-end: calc(-1 * var(--space-2));
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--color-text-muted);
+  cursor: grab;
+  touch-action: none;
+  transition:
+    background-color var(--duration-fast) ease,
+    color var(--duration-fast) ease;
+}
+
+.driverDragHandle:hover:not(:disabled) {
+  background: var(--color-surface-muted);
+  color: var(--color-text);
+}
+
+.driverDragHandle:active:not(:disabled),
+.routeStopGhost .driverDragHandle {
+  cursor: grabbing;
+  color: var(--color-primary);
+}
+
+.driverDragHandle:disabled {
+  opacity: var(--opacity-disabled);
+  cursor: default;
+}
+
 .choice {
+  flex: 1;
+  min-width: 0;
   min-height: var(--control-height);
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   gap: var(--space-3);
-  padding-block: var(--space-3);
+  padding-block: var(--space-2);
   overflow-wrap: anywhere;
+  cursor: pointer;
 }
-.link {
-  overflow-wrap: anywhere;
+
+.choice input {
+  width: var(--font-lg);
+  height: var(--font-lg);
+  margin: 0;
+  flex-shrink: 0;
+  accent-color: var(--color-primary);
+  cursor: pointer;
 }
-@media (max-width: 599px) {
-  .row {
+
+.choice:has(input:disabled) {
+  opacity: var(--opacity-disabled);
+  cursor: default;
+}
+
+.choice input:disabled {
+  cursor: default;
+}
+
+.driverInfo {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.arrow {
+  display: inline-flex;
+  flex-shrink: 0;
+  transition: transform var(--duration-fast) ease;
+}
+
+.expanded {
+  transform: rotate(180deg);
+}
+
+.disclosure {
+  display: grid;
+  grid-template-rows: 0fr;
+  visibility: hidden;
+  transition:
+    grid-template-rows var(--duration-fast) ease,
+    visibility var(--duration-fast) step-end;
+}
+
+.open {
+  grid-template-rows: 1fr;
+  visibility: visible;
+  transition:
+    grid-template-rows var(--duration-fast) ease,
+    visibility 0s;
+}
+
+.clip {
+  min-height: 0;
+  overflow: hidden;
+  margin-inline: calc(-1 * (var(--focus-width) + var(--focus-offset)));
+  padding-inline: calc(var(--focus-width) + var(--focus-offset));
+}
+
+.formContent {
+  padding-top: var(--space-6);
+  padding-bottom: calc(var(--focus-width) + var(--focus-offset));
+}
+
+.qrCode {
+  display: flex;
+  justify-content: center;
+  min-width: 0;
+}
+
+.qrCode svg {
+  display: block;
+  width: min(100%, calc(var(--control-height) * 6));
+  height: auto;
+}
+
+.linkShareRow {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.linkShareRow > :first-child {
+  flex: 1;
+  min-width: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .arrow,
+  .disclosure,
+  .open,
+  .routeStop,
+  .dragHandle,
+  .driverStopCard,
+  .driverDragHandle,
+  .routeStopRemoveButton,
+  .modalSearch,
+  .modalSearch[aria-busy="true"]::after,
+  .candidateItem,
+  .candidateRow {
+    transition: none;
+    animation: none;
+  }
+}
+
+@media (max-width: 47.999rem) {
+  .shell {
+    padding: var(--space-6);
+  }
+}
+
+@media (max-width: 37.499rem) {
+  .qrCode svg {
+    width: min(100%, calc(var(--control-height) * 4.5));
+  }
+  .routeFields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .row,
+  .stopTop,
+  .stopHeader {
     flex-wrap: wrap;
   }
   .controls {
     max-width: 100%;
-  }
-}
-.qr {
-  display: flex;
-  justify-content: center;
-}
-.qr svg {
-  max-width: 100%;
-  height: auto;
-}
-
-@media (max-width: 767px) {
-  .shell {
-    padding: var(--space-6);
   }
 }

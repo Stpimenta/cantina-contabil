@@ -21,13 +21,13 @@ import styles from "./route-loading.module.css";
 
 const areas = {
   entregas: {
-    title: "Rotas de entrega",
-    icon: "calendar",
+    title: "Rotas",
+    icon: "route",
     description: undefined,
   },
   entregasTemporarias: {
     title: "Minhas entregas",
-    icon: "calendar",
+    icon: "route",
     description: undefined,
   },
   produtos: { title: "Produtos", icon: "box", description: undefined },
