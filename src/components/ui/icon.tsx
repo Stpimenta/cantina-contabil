@@ -33,6 +33,14 @@ const paths = {
       <path d="M7 3v4M17 3v4M3 11h18M7 15h3M14 15h3" />
     </>
   ),
+  route: (
+    <>
+      <circle cx="5.5" cy="19" r="2" />
+      <path d="M7.5 19H14a3 3 0 0 0 0-6H8.5a3 3 0 0 1 0-6h4" />
+      <path d="M18 12.5s3.5-3.1 3.5-5.8a3.5 3.5 0 1 0-7 0c0 2.7 3.5 5.8 3.5 5.8Z" />
+      <circle cx="18" cy="6.7" r="1" />
+    </>
+  ),
   minus: <path d="M5 12h14" />,
   plus: <path d="M12 5v14M5 12h14" />,
   more: (
@@ -42,6 +50,28 @@ const paths = {
       <circle cx="19" cy="12" r="1" />
     </>
   ),
+  grip: (
+    <>
+      <circle cx="9" cy="6" r="1" />
+      <circle cx="15" cy="6" r="1" />
+      <circle cx="9" cy="12" r="1" />
+      <circle cx="15" cy="12" r="1" />
+      <circle cx="9" cy="18" r="1" />
+      <circle cx="15" cy="18" r="1" />
+    </>
+  ),
+  sort: (
+    <>
+      <path d="M7 4v16m0 0-3-3m3 3 3-3M17 20V4m0 0-3 3m3-3 3 3" />
+    </>
+  ),
+  mapPin: (
+    <>
+      <path d="M12 21s7-5.7 7-11a7 7 0 1 0-14 0c0 5.3 7 11 7 11Z" />
+      <circle cx="12" cy="10" r="2.5" />
+    </>
+  ),
+  navigation: <polygon points="3 11 22 2 13 21 11 13 3 11" />,
   reset: (
     <>
       <path d="M3 10a9 9 0 1 1 2.4 8M3 4v6h6" />
@@ -49,6 +79,7 @@ const paths = {
   ),
   chevronLeft: <path d="m14 6-6 6 6 6" />,
   chevronRight: <path d="m10 6 6 6-6 6" />,
+  chevronUp: <path d="m18 15-6-6-6 6" />,
   chevronDown: <path d="m6 9 6 6 6-6" />,
   copy: (
     <>
@@ -131,11 +162,13 @@ const paths = {
   arrow: <path d="M4 12h16m-6-6 6 6-6 6" />,
 };
 
+export type IconName = keyof typeof paths;
+
 export function Icon({
   name,
   className = "",
   ...props
-}: SVGProps<SVGSVGElement> & { name: keyof typeof paths }) {
+}: SVGProps<SVGSVGElement> & { name: IconName }) {
   return (
     <svg
       className={`${styles.root} ${className}`}

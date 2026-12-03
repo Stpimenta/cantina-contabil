@@ -27,6 +27,17 @@ export const routeSchema = z.object({
     .array(z.uuid())
     .min(1)
     .refine((a) => new Set(a).size === a.length),
+  stockConfirmation: z
+    .array(
+      z.object({
+        productId: z.uuid(),
+        missing: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
+        available: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER),
+      }),
+    )
+    .min(1)
+    .max(100)
+    .optional(),
 });
 export const routeChangeSchema = z.object({
   requestId: z.uuid(),
@@ -49,12 +60,21 @@ export const deliverSchema = z.object({
   fulfilled: z.boolean(),
   stockConfirmation: stockConfirmationSchema.optional(),
 });
+export const reorderRouteSchema = z.object({
+  requestId: z.uuid(),
+  routeId: z.uuid(),
+  version: z.number().int().positive(),
+  orderIds: z
+    .array(z.uuid())
+    .min(1)
+    .refine((a) => new Set(a).size === a.length),
+});
 export const deliveryAccessSchema = temporaryAccessSchema.extend({
   driverId: z.uuid(),
 });
 export const validateDriver = (v: unknown) =>
   validateInput(driverSchema, v, "INVALID_DELIVERY_INPUT", {
-    name: "INVALID_ACCESS_NAME",
+    name: "INVALID_DRIVER_NAME",
     phone: "INVALID_CONTACT_PHONE",
   });
 export const validateSettings = (v: unknown) =>
@@ -64,13 +84,13 @@ export const validateSettings = (v: unknown) =>
   });
 export const validateRoute = (v: unknown) =>
   validateInput(routeSchema, v, "INVALID_DELIVERY_INPUT", {
-    name: "INVALID_ACCESS_NAME",
-    driverId: "INVALID_DELIVERY_DRIVERS",
+    name: "INVALID_ROUTE_NAME",
+    driverId: "INVALID_DELIVERY_DRIVER",
     orderIds: "INVALID_DELIVERY_ORDERS",
   });
 export const validateDeliveryAccess = (v: unknown) =>
   validateInput(deliveryAccessSchema, v, "INVALID_TEMP_ACCESS", {
-    driverId: "INVALID_DELIVERY_DRIVERS",
+    driverId: "INVALID_DELIVERY_DRIVER",
     name: "INVALID_ACCESS_NAME",
     expiresAt: "INVALID_ACCESS_EXPIRY",
   });
@@ -80,10 +100,12 @@ export const validateRouteChange = (v: unknown) =>
   validateInput(routeChangeSchema, v, "INVALID_DELIVERY_INPUT");
 export const validateMove = (v: unknown) =>
   validateInput(moveSchema, v, "INVALID_DELIVERY_INPUT", {
-    toId: "INVALID_DELIVERY_DRIVERS",
+    toId: "INVALID_DESTINATION_ROUTE",
   });
 export const validateDeliver = (v: unknown) =>
   validateInput(deliverSchema, v, "INVALID_DELIVERY_INPUT");
+export const validateReorderRoute = (v: unknown) =>
+  validateInput(reorderRouteSchema, v, "INVALID_DELIVERY_INPUT");
 export const validateDeliveryQuery = (v: unknown) =>
   validateInput(
     z.object({

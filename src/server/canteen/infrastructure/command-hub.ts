@@ -8,7 +8,9 @@ import type {
 import { z } from "zod";
 import { InfrastructureError } from "@/shared/errors/infrastructure-error";
 import type { CommandActor } from "../models/command-actor.model";
+import type { DeliveryActor } from "@/server/deliveries/models/delivery-actor.model";
 const armSchema = z.object({ eventId: z.uuid(), operation: z.uuid() });
+const notifySchema = z.object({ eventId: z.uuid() });
 const actorSchema = z.discriminatedUnion("kind", [
   z.object({
     kind: z.literal("user"),
@@ -27,9 +29,20 @@ const actorSchema = z.discriminatedUnion("kind", [
     createdByName: z.string(),
     expiresAt: z.number().int(),
   }),
+  z.object({
+    kind: z.literal("delivery"),
+    id: z.uuid(),
+    eventId: z.uuid(),
+    driverId: z.uuid(),
+    name: z.string(),
+    createdBy: z.number().int(),
+    createdByName: z.string(),
+    expiresAt: z.number().int(),
+  }),
 ]);
+type HubActor = CommandActor | DeliveryActor;
 declare const WebSocketPair: { new (): { 0: WorkerSocket; 1: WorkerSocket } };
-function attachedActor(socket: WorkerSocket): CommandActor {
+function attachedActor(socket: WorkerSocket): HubActor {
   const result = actorSchema.safeParse(socket.deserializeAttachment());
   if (!result.success)
     throw new InfrastructureError(
@@ -86,6 +99,30 @@ export class CommandHub {
         await this.drain();
         return new Response(null, { status: 204 }) as unknown as WorkerResponse;
       }
+      if (path === "/notify" && request.method === "POST") {
+        const parsed = notifySchema.safeParse(await request.json());
+        if (!parsed.success)
+          return new Response(null, {
+            status: 400,
+          }) as unknown as WorkerResponse;
+        const { eventId } = parsed.data;
+        const previous = await this.state.storage.get<string>("eventId");
+        if (previous && previous !== eventId)
+          return new Response(null, {
+            status: 403,
+          }) as unknown as WorkerResponse;
+        for (const socket of this.state.getWebSockets()) {
+          if (socket.readyState !== 1) continue;
+          const actor = attachedActor(socket);
+          if (!(await this.valid(actor, eventId))) {
+            this.end(socket);
+            continue;
+          }
+          socket.send(JSON.stringify({ type: "delivery-update" }));
+        }
+        await this.schedule();
+        return new Response(null, { status: 204 }) as unknown as WorkerResponse;
+      }
       if (
         path === "/socket" &&
         request.headers.get("Upgrade")?.toLowerCase() === "websocket"
@@ -123,7 +160,7 @@ export class CommandHub {
       return new Response(null, { status: 404 }) as unknown as WorkerResponse;
     });
   }
-  private async valid(actor: CommandActor, eventId: string) {
+  private async valid(actor: HubActor, eventId: string) {
     if (actor.expiresAt <= Math.floor(Date.now() / 1000)) return false;
     if (actor.kind === "user") {
       if (!actor.accountId || !actor.accountSessionId) return false;
@@ -134,6 +171,13 @@ export class CommandHub {
         .first());
     }
     if (actor.eventId !== eventId) return false;
+    if (actor.kind === "delivery") {
+      return !!(await this.env.DB.prepare(
+        "SELECT a.id FROM delivery_access a JOIN events e ON e.id=a.event_id JOIN delivery_settings c ON c.event_id=a.event_id WHERE a.id=? AND a.event_id=? AND a.driver_id=? AND a.revoked_at IS NULL AND a.expires_at>unixepoch() AND a.session_hash IS NOT NULL AND e.deleted_at IS NULL AND e.delivery_enabled=1 AND EXISTS(SELECT 1 FROM json_each(c.payload_json,'$.driverIds') d WHERE d.value=a.driver_id)",
+      )
+        .bind(actor.id, eventId, actor.driverId)
+        .first());
+    }
     return !!(await this.env.DB.prepare(
       "SELECT id FROM canteen_access WHERE id=? AND event_id=? AND revoked_at IS NULL AND expires_at>unixepoch() AND session_hash IS NOT NULL",
     )

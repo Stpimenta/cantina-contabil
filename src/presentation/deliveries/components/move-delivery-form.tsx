@@ -33,6 +33,7 @@ export function MoveDeliveryForm({
   return (
     <DeliveryForm
       title="Mover entrega"
+      size="standard"
       input={input}
       dirty={!!toId}
       validate={validateMove}

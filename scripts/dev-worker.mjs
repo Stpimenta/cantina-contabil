@@ -49,7 +49,7 @@ export function printWorkerLinks() {
   console.log(
     "  Explorador local / D1:    http://localhost:8787/cdn-cgi/local/explorer",
   );
-  console.log("  Inspector do Worker:      http://127.0.0.1:9229");
+  console.log("  Inspector do Worker:      http://127.0.0.1:9231");
   console.log(
     "  Bundle do Worker: reinicie npm run dev para atualizar após alterações.",
   );

@@ -1,4 +1,5 @@
 import type { ApplicationError } from "@/shared/errors/application-error";
+import type { InfrastructureError } from "@/shared/errors/infrastructure-error";
 import type {
   BusinessCode,
   BusinessFailure,
@@ -112,6 +113,10 @@ const issueMessages: Record<ValidationIssue, string> = {
   INVALID_DELIVERY_DRIVERS:
     "Selecione os entregadores participantes do evento.",
   INVALID_DELIVERY_ORDERS: "Selecione ao menos um pedido, sem repetir pedidos.",
+  INVALID_DRIVER_NAME: "Informe o nome do entregador, com até 100 caracteres.",
+  INVALID_ROUTE_NAME: "Informe o nome da rota, com até 100 caracteres.",
+  INVALID_DELIVERY_DRIVER: "Selecione um entregador participante do evento.",
+  INVALID_DESTINATION_ROUTE: "Selecione a rota de destino.",
   INVALID_ACCOUNT_NAME: "Informe seu nome completo, com até 200 caracteres.",
   INVALID_ACCOUNT_ACCESS: "Confira o perfil e os acessos selecionados.",
   PASSWORD_MISMATCH: "As senhas precisam ser iguais.",
@@ -196,4 +201,16 @@ export function presentBusinessFailure(
         }
       : {}),
   };
+}
+
+export function presentInfrastructureFailure(
+  error: InfrastructureError,
+  fallback: string,
+): string {
+  if (error.service === "supabase-email") {
+    return error.status === 429
+      ? "O limite de envios de e-mail foi atingido no momento. Aguarde alguns minutos, confira sua caixa de entrada ou spam e tente novamente."
+      : "O servidor de e-mail está indisponível no momento. Aguarde alguns instantes e tente novamente.";
+  }
+  return fallback;
 }

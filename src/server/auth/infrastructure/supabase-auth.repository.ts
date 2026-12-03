@@ -53,6 +53,8 @@ export class SupabaseAuthRepository
       true,
     );
     if (!response.ok) {
+      if (response.status === 429 || response.status >= 500)
+        throw this.emailFailure(response.status);
       if (response.status === 400 || response.status === 422) {
         const error = supabaseErrorSchema.safeParse(await response.json());
         const code = error.success
@@ -65,6 +67,9 @@ export class SupabaseAuthRepository
             return existing;
           }
         }
+        if (code === "over_email_send_rate_limit") throw this.emailFailure(429);
+        if (code === "email_provider_disabled")
+          throw this.emailFailure(response.status);
       }
       throw this.failure(response.status);
     }
@@ -111,7 +116,20 @@ export class SupabaseAuthRepository
       "POST",
       { email },
     );
-    if (!response.ok) throw this.failure(response.status);
+    if (!response.ok) {
+      if (response.status === 429 || response.status >= 500)
+        throw this.emailFailure(response.status);
+      if (response.status === 400 || response.status === 422) {
+        const error = supabaseErrorSchema.safeParse(await response.json());
+        const code = error.success
+          ? (error.data.error_code ?? error.data.code)
+          : undefined;
+        if (code === "over_email_send_rate_limit") throw this.emailFailure(429);
+        if (code === "email_provider_disabled")
+          throw this.emailFailure(response.status);
+      }
+      throw this.failure(response.status);
+    }
   }
   async verifyEmail(
     tokenHash: string,
@@ -295,6 +313,16 @@ export class SupabaseAuthRepository
       redirect: "manual",
       signal: AbortSignal.timeout(12000),
     });
+  }
+
+  private emailFailure(status: number) {
+    return new InfrastructureError(
+      status === 429
+        ? "Limite de envio de e-mail atingido"
+        : "Serviço de e-mail indisponível",
+      "supabase-email",
+      status,
+    );
   }
 
   private failure(status: number) {

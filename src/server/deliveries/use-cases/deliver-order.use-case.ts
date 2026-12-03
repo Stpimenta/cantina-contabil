@@ -40,6 +40,7 @@ export class DeliverOrderUseCase {
       !event ||
       !route ||
       route.cancelled ||
+      route.finalizedAt ||
       route.eventId !== eventId ||
       !route.orderIds.includes(orderId) ||
       (access && route.driverId !== access.driverId)

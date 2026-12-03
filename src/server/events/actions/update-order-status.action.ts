@@ -2,6 +2,7 @@
 import { revalidatePath } from "next/cache";
 import { createAuth } from "@/server/auth/composition";
 import { executeOperation } from "@/shared/errors/execute-operation";
+import { notifyDeliveries } from "@/server/deliveries/infrastructure/delivery-notifier";
 import { createEvents } from "../composition";
 export async function updateOrderStatusAction(
   eventId: string,
@@ -35,8 +36,11 @@ export async function updateOrderStatusAction(
       revalidatePath("/events", "layout");
       revalidatePath(`/events/${eventId}`);
       revalidatePath(`/events/${eventId}/orders`);
+      revalidatePath(`/events/${eventId}/deliveries`);
+      revalidatePath(`/deliveries/${eventId}`);
       revalidatePath("/cash-boxes", "layout");
       revalidatePath("/products", "layout");
+      await notifyDeliveries(eventId);
       return value;
     },
   );

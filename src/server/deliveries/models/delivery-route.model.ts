@@ -5,6 +5,7 @@ export interface DeliveryRoute {
   driverId: string;
   orderIds: string[];
   startedAt: string | null;
+  finalizedAt?: string | null;
   cancelled: boolean;
   version: number;
   updatedAt: string;

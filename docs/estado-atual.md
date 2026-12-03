@@ -1,37 +1,22 @@
-# Estado atual — 24/11/2026
+# Estado atual — 02/12/2026
 
 Retomada curta. Use o [mapa de leitura](README.md) e os contratos das áreas.
 
 ## Entrega local
 
-- Branch feat/event-shared-stock, criada pelo responsável a partir de origin/main após atualizar a main. Base local 0.6.30; versão 0.6.31 preparada no pacote e nas duas entradas do lockfile, validada por validatePackageVersion contra a referência local origin/main 0.6.30. Implementação sem commit/envio pelo agente. Atualização remota não reconferida: Git permanece somente leitura para o agente.
-- Eventos selecionam produtos existentes de grupos recorrentes pelo seletor já aprovado, compartilhando físico/demanda e preservando preço, pedidos e caixa do destino. Não selecionam outro evento nem juntam produtos já cadastrados.
-- Produtos e Eventos aceitam pedido sem estoque. Disponível desconta toda a demanda pendente; físico baixa apenas na retirada/entrega/Comanda. Falta na conclusão usa Adicionar tudo e salvar, com reposição e pedido atômicos. Desfazer devolve ao mesmo estoque.
-- Operador com Alteração no evento conclui/desfaz com saldo existente sem acesso aos demais participantes. Vínculo e reposição manual/confirmada/correções continuam exigindo autorização conjunta. Links temporários não repõem; falta bloqueia a conclusão e orienta regularização pelo responsável.
-- Regras em [Produtos recorrentes](funcionalidades/produtos-recorrentes.md#estoque-compartilhado) e [Eventos e pedidos](funcionalidades/eventos-e-pedidos.md#estoque-dos-eventos).
+- Branch `feat/delivery-routes-polish`, atualizada a partir de `origin/main` (`1275617`, tag `v0.6.31`, que já contém [0040_event_shared_stock.sql](../migrations/0040_event_shared_stock.sql)). Versão `0.6.32` preparada em `package.json` e nas duas entradas de `package-lock.json`.
+- Finalização da funcionalidade **Rotas de entrega** (sem nova migração SQL além da `0040_event_shared_stock.sql` da `main`):
+  - **Conferência e confirmação de estoque ao montar/editar rota** ([save-route.use-case.ts](../src/server/deliveries/use-cases/save-route.use-case.ts), [d1-delivery.repository.ts](../src/server/deliveries/infrastructure/d1-delivery.repository.ts), [route-form.tsx](../src/presentation/deliveries/components/route-form.tsx) e [delivery-form.tsx](../src/presentation/deliveries/components/delivery-form.tsx)): valida saldo físico disponível (descontando outras rotas ativas e respeitando estoque compartilhado/permissões conjuntas) e oferece confirmação explícita **Adicionar tudo e salvar** em D1 batch atômico. Modal de confirmação de estoque sem **Copiar erro** e com texto resumido ([error-modal.tsx](../src/components/modals/error-modal.tsx)).
+  - **Lista de rotas e finalização** ([delivery-route-list.tsx](../src/presentation/deliveries/components/delivery-route-list.tsx), [finalize-route.use-case.ts](../src/server/deliveries/use-cases/finalize-route.use-case.ts)): listagem reduzida (nome, progresso, entregador e **Detalhes**, **Editar**, **Cancelar rota**, sem **Iniciar rota**), modal **Detalhes** compacto (sem ícone de mapa) com botão **Finalizar rota** quando todas as entregas estão concluídas — travando alterações/desfazer do entregador e do organizador após finalizar.
+  - **Montar/Editar rota** com carregamento automático, busca discreta por nome, contagem dinâmica de pedidos sem rota, botão `+` com animação de saída suave, cards individuais para entregas selecionadas, lixeira minimalista e reordenação por arraste na alça `grip` com card flutuante/phantom e animação FLIP (além de setas no teclado e botão `sort` compacto no celular).
+  - **Minhas entregas** (`/deliveries/[id]`) em sequência direta separada pelo nome/progresso da rota (sem botão **Atualizar rotas** e sem modal de rota), cards focados em nome/quantidades/endereço com ícone de confere (`✓`/`↺`), modal **Detalhes** por entrega, ícone de navegação GPS (`navigation`), animação FLIP enviando entregas confirmadas para o fim da lista, reordenação por arraste pelo entregador ([reorder-driver-route.use-case.ts](../src/server/deliveries/use-cases/reorder-driver-route.use-case.ts)) e sincronização em tempo real via WebSocket (`/api/events/[id]/deliveries/socket` reutilizando `CommandHub`, sem novos recursos Cloudflare).
+  - **Equipe**, **Acessos dos entregadores** (`size="formCompact"`, **Fechar** neutro, QR Code proporcional no celular e ícone de compartilhar pelo WhatsApp ao lado do link habilitado quando há telefone) e telas de ativação (`/delivery-access` e `/command-access`) centralizadas no padrão do login.
+  - Validações/erros específicos (`INVALID_DRIVER_NAME`, `INVALID_ROUTE_NAME`, `INVALID_DELIVERY_DRIVER`, `INVALID_DESTINATION_ROUTE`), `unassignedCount`, ícone `route` e ilustração [rotas.svg](../public/illustrations/empty-states/rotas.svg).
+- Ambiente local: porta do inspector do Worker alterada de `9229` para `9231` ([wrangler.local.jsonc](../wrangler.local.jsonc), [dev-worker.mjs](../scripts/dev-worker.mjs), [launch.json](../.vscode/launch.json) e [ambiente-local.md](operacao/ambiente-local.md)).
 
-## Banco e produção
+## Banco, código e produção
 
-- Nova 0040_event_shared_stock.sql preparada, sem aplicação em banco local/remoto. Preserva migrações anteriores, referências de abertura, entradas, pedidos e auditorias; converte o cálculo dos eventos para físico menos conclusões.
-- Nenhuma consulta de dados do aplicativo ou de produção, migração aplicada, deploy, tag, push, PR ou merge nesta entrega. Publicação e versão ativa não reconferidas.
-
-## Revisão e pendências
-
-- Revisão estática de código, fluxos de autorização, JSX responsivo e contratos. Cenários de integração ajustados/ampliados para regra comum, concorrência, confirmação, acessos temporários e preservação na migração.
-- Testes, typecheck, build e app/navegador não executados, conforme orientação. Conferência funcional e execução final ficam com o responsável ou mediante pedido explícito.
-- Conferir migração 0040 pelo fluxo autorizado e executar os grupos afetados, tipos e build isolado na revisão final antes do envio. Não declarar pronta para publicação sem esses resultados e comparação atual da versão remota.
-
-## Consistência e exclusões
-
-- Lista e planejamento agora consultam catálogo, participantes, físico e demanda em uma única instrução SQL. A autorização dos nomes/cenários usa os participantes do mesmo retrato. Sem novas tabelas, dependências ou migração adicional.
-- Planejamento de semana/mês usa a Data do evento para Eventos e a Data de entrega para Produtos, conforme aprovação. Período altera somente a demanda.
-- Removidos a Action, o caso de uso e a montagem da reposição antiga por item; confirmação continua junto da conclusão no batch existente. A Action anterior de retirada agora também revalida Eventos.
-- Cenários acrescentados para excluir/reduzir pedidos entre origens, déficit de produção, desfazer e excluir, repetição sem nova liberação, exclusão concorrente com retirada, exclusão de entrada compartilhada e bloqueio após consumo, períodos mistos, leitura consistente e mudança de saldo antes do commit da confirmação.
-- Revisão estática/formatação; cenários apenas preparados, sem execução de testes/tipos/build. A versão 0.6.31 desta mesma entrega foi preservada; migração 0040 continua não aplicada pelo agente.
-
-## Ajustes após a suíte do responsável
-
-- O responsável informou **440 testes aprovados e 4 falhas**, em 39 arquivos. Normalizado orderStockBalances para omitir stockId sem vínculo, conforme o contrato opcional, reaproveitando essa consulta no diagnóstico de falta.
-- Dois testes de criação/repetição agora conferem o retorno inicial pelos seus campos e comparam a repetição ao registro completo persistido, incluindo os metadados adicionais do banco. Conferência de pedido único e de entradas permanece.
-- O cenário de autorização usa o mesmo UUID em entryId/requestId, permitindo chegar à verificação de permissões em vez de falhar antes na validação da entrada.
-- Correções revisadas estaticamente e formatadas; sem nova execução de testes/tipos/build pelo agente. Versão 0.6.31 preservada nesta entrega; migração local/remota não aplicada pelo agente.
+- **Migrações D1:** nenhuma migração nova nesta branch. Consulta ao D1 remoto `cantina-contabil` em 02/12/2026 (`wrangler d1 migrations list --remote` e `d1_migrations`) confirmou todas as migrações até [0040_event_shared_stock.sql](../migrations/0040_event_shared_stock.sql) já aplicadas (`No migrations to apply`, última aplicada em `2026-11-25 02:29:12`).
+- **Verificações locais (02/12/2026):** `validatePackageVersion` (`0.6.31 -> 0.6.32`), `npm run typecheck`, `npm test` (39 arquivos, 454 testes aprovados em Miniflare descartável) e `npm run deploy -- --build-only` (Next.js + OpenNext + Wrangler `--dry-run` sem vazamento de segredos locais).
+- **Produção:** branch `feat/delivery-routes-polish` (versão `0.6.32`) preparada localmente a partir de `origin/main` (`1275617`, `v0.6.31`), aguardando `git push`, abertura e merge de PR; o deploy automático do Worker `0.6.32` só ocorrerá após merge na `main` e confirmação do workflow do GitHub Actions.
+- **Observação de dependência:** durante o build, o Next.js exibiu aviso de atualização de segurança disponível (`16.4.3 -> 16.5.0`), pulado para preservar as dependências atuais desta entrega (avaliar atualização em tarefa separada).

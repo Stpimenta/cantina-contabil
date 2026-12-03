@@ -3,6 +3,7 @@ import { revalidatePath } from "next/cache";
 import { createAuth } from "@/server/auth/composition";
 import { createDeliveries } from "../composition";
 import { deliveryCredential } from "../infrastructure/http-identity";
+import { notifyDeliveries } from "../infrastructure/delivery-notifier";
 import { executeOperation } from "@/shared/errors/execute-operation";
 export async function deliverOrderAction(
   eventId: string,
@@ -33,9 +34,12 @@ export async function deliverOrderAction(
         input,
       );
       revalidatePath(`/events/${eventId}`);
+      revalidatePath(`/events/${eventId}/deliveries`);
+      revalidatePath(`/events/${eventId}/orders`);
       revalidatePath(`/deliveries/${eventId}`);
       revalidatePath("/events", "layout");
       revalidatePath("/products", "layout");
+      await notifyDeliveries(eventId);
       return value;
     },
   );

@@ -2,6 +2,7 @@
 import { revalidatePath } from "next/cache";
 import { createAuth } from "@/server/auth/composition";
 import { createDeliveries } from "../composition";
+import { notifyDeliveries } from "../infrastructure/delivery-notifier";
 import { executeOperation } from "@/shared/errors/execute-operation";
 export async function cancelRouteAction(
   eventId: string,
@@ -25,6 +26,8 @@ export async function cancelRouteAction(
         input,
       );
       revalidatePath(`/events/${eventId}/deliveries`);
+      revalidatePath(`/deliveries/${eventId}`);
+      await notifyDeliveries(eventId);
       return value;
     },
   );

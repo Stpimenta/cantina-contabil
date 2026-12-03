@@ -10,10 +10,12 @@ import { DeliveryForm } from "./delivery-form";
 export function DriverForm({
   eventId,
   driver: initialValue,
+  onSaved,
   onClose,
 }: {
   eventId: string;
   driver?: Driver;
+  onSaved?: (driver: Driver) => void;
   onClose: () => void;
 }) {
   const [driver] = useState(initialValue);
@@ -30,13 +32,18 @@ export function DriverForm({
     phone,
   };
   return (
-    <DeliveryForm
+    <DeliveryForm<Driver>
       title={driver ? "Editar entregador" : "Cadastrar entregador"}
+      size="standard"
+      successMessage={
+        driver ? "Entregador atualizado." : "Entregador cadastrado."
+      }
       input={input}
       dirty={name !== (driver?.name ?? "") || phone !== (driver?.phone ?? "")}
       validate={validateDriver}
       fieldIds={{ name: `${id}-name`, phone: `${id}-phone` }}
       save={() => saveDriverAction(eventId, input)}
+      onSaved={onSaved}
       onClose={onClose}
     >
       {(fields, pending) => (

@@ -113,6 +113,11 @@ export default async function configure(phase: string) {
             source: "/api/events/:id/commands/socket",
             destination: "http://127.0.0.1:8787/api/events/:id/commands/socket",
           },
+          {
+            source: "/api/events/:id/deliveries/socket",
+            destination:
+              "http://127.0.0.1:8787/api/events/:id/deliveries/socket",
+          },
         ];
       },
     };

@@ -14,11 +14,14 @@ import { formatDateTime } from "@/shared/formatting/date-time";
 import { Modal } from "@/components/modals/modal";
 import { ConfirmationModal } from "@/components/modals/confirmation-modal";
 import { ErrorModal } from "@/components/modals/error-modal";
-import { Button } from "@/components/ui/button";
+import { Button, buttonClassName } from "@/components/ui/button";
+import { Icon } from "@/components/ui/icon";
 import { Field } from "@/components/ui/field";
 import { DateField } from "@/components/ui/date-field";
 import { SelectField } from "@/components/ui/select-field";
-import { CopyButton } from "@/components/ui/copy-button";
+import { useToast } from "@/components/ui/toast-provider";
+import fieldStyles from "@/components/ui/field.module.css";
+import { deliveryAccessWhatsAppUrl } from "../delivery-share";
 import styles from "./deliveries.module.css";
 function suggested() {
   const date = new Date(Date.now() + 7200000);
@@ -39,16 +42,20 @@ function suggested() {
 }
 export function DeliveryAccesses({
   eventId,
+  eventName,
   drivers,
   accesses,
 }: {
   eventId: string;
-  drivers: { id: string; name: string }[];
+  eventName: string;
+  drivers: { id: string; name: string; phone: string }[];
   accesses: DeliveryAccess[];
 }) {
-  const createTrigger = useRef<HTMLButtonElement>(null);
+  const createTrigger = useRef<HTMLButtonElement>(null),
+    closeTarget = useRef<"form" | "manager">("form");
   const id = useId(),
     router = useRouter(),
+    toast = useToast(),
     [managing, setManaging] = useState(false),
     [creating, setCreating] = useState(false),
     [driverId, setDriverId] = useState(""),
@@ -56,13 +63,19 @@ export function DeliveryAccesses({
     [date, setDate] = useState(initial.date),
     [time, setTime] = useState(initial.time),
     [requestId, setRequestId] = useState(createRequestId),
-    [link, setLink] = useState(""),
+    [created, setCreated] = useState<{
+      link: string;
+      driverName: string;
+      driverPhone: string;
+    } | null>(null),
+    [copied, setCopied] = useState(false),
     [discard, setDiscard] = useState(false),
     [revoking, setRevoking] = useState<DeliveryAccess | null>(null);
+  const selectedDriver = drivers.find((d) => d.id === driverId);
   const input = {
     requestId,
     driverId,
-    name: drivers.find((d) => d.id === driverId)?.name ?? "",
+    name: selectedDriver?.name ?? "",
     expiresAt: Math.floor(
       new Date(`${date}T${time}:00-03:00`).getTime() / 1000,
     ),
@@ -70,9 +83,13 @@ export function DeliveryAccesses({
   const create = useServerAction({
     connectionMessage:
       "Não foi possível confirmar a criação. Confira os acessos antes de repetir.",
-    fieldIds: { driverId: `${id}-driver`, expiresAt: `${id}-date` },
-    validationKey: JSON.stringify(input),
+    fieldIds: {
+      driverId: `${id}-driver`,
+      expiresAt: date && !time ? `${id}-time` : `${id}-date`,
+    },
+    validationKey: JSON.stringify({ creating, driverId, date, time }),
     validate: () => {
+      if (!creating) return null;
       const r = validateDeliveryAccess(input);
       return r.ok ? null : presentBusinessFailure(r.error);
     },
@@ -82,23 +99,32 @@ export function DeliveryAccesses({
       "Não foi possível confirmar a revogação. Confira os acessos antes de repetir.",
   });
   const dirty =
+      !created &&
       creating &&
       (!!driverId || date !== initial.date || time !== initial.time),
     busy = create.pending || revoke.pending;
   useUnsavedChanges(dirty);
-  function close() {
+  function finishClose() {
+    setCreating(false);
+    setDriverId("");
+    setCopied(false);
+    setDiscard(false);
+    create.resetValidation();
+    if (closeTarget.current === "manager") setManaging(false);
+    else createTrigger.current?.focus();
+  }
+  function close(target: "form" | "manager") {
+    closeTarget.current = target;
     if (create.isPending() || revoke.isPending()) return;
-    if (dirty) setDiscard(true);
-    else {
-      setCreating(false);
-      setManaging(false);
-    }
+    if (creating && dirty) setDiscard(true);
+    else finishClose();
   }
   function closeResult() {
-    setLink("");
+    setCreated(null);
+    setCopied(false);
     requestAnimationFrame(() => createTrigger.current?.focus());
   }
-  function reset() {
+  function openCreate() {
     const value = suggested();
     setInitial(value);
     setDate(value.date);
@@ -117,143 +143,271 @@ export function DeliveryAccesses({
         <Modal
           open
           title="Acessos dos entregadores"
-          size="wide"
-          onClose={close}
+          size="formCompact"
+          onClose={() => {
+            if (!revoke.pending) close("manager");
+          }}
           footer={
-            <Button variant="danger" disabled={busy} onClick={close}>
+            <Button
+              variant="neutral"
+              disabled={busy}
+              onClick={() => close("manager")}
+            >
               Fechar
             </Button>
           }
         >
           <div className="stack">
             <div>
-              <Button
-                variant="neutral"
-                disabled={busy || creating || !drivers.length}
-                ref={createTrigger}
-                onClick={reset}
+              <div className={styles.accessHeading}>
+                <h3>Acessos individuais</h3>
+                <Button
+                  variant="neutral"
+                  ref={createTrigger}
+                  mobileIcon={<Icon name={creating ? "minus" : "plus"} />}
+                  aria-label={creating ? "Recolher criação" : "Criar acesso"}
+                  title={creating ? "Recolher criação" : "Criar acesso"}
+                  aria-expanded={creating}
+                  aria-controls={`${id}-creation`}
+                  disabled={busy || !drivers.length}
+                  onClick={() => {
+                    if (creating) close("form");
+                    else openCreate();
+                  }}
+                >
+                  <span
+                    className={`${styles.arrow}${creating ? ` ${styles.expanded}` : ""}`}
+                  >
+                    <Icon name="chevronDown" />
+                  </span>
+                  <span>{creating ? "Recolher criação" : "Criar acesso"}</span>
+                </Button>
+              </div>
+              {!drivers.length && (
+                <p className="muted record-meta">
+                  Selecione entregadores em Equipe para criar acessos.
+                </p>
+              )}
+              <section
+                id={`${id}-creation`}
+                className={`${styles.disclosure}${creating ? ` ${styles.open}` : ""}`}
+                aria-label="Criar acesso"
+                aria-hidden={!creating}
+                inert={!creating}
               >
-                Criar acesso
-              </Button>
-            </div>
-            {creating && (
-              <form
-                className="stack-small"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  create.execute(
-                    () => createDeliveryAccessAction(eventId, input),
-                    (v) => {
-                      setCreating(false);
-                      setDriverId("");
-                      setLink(
-                        `${location.origin}/delivery-access#chave=${v.secret}`,
-                      );
-                      router.refresh();
-                    },
-                  );
-                }}
-              >
-                <SelectField
-                  id={`${id}-driver`}
-                  label="Entregador do evento"
-                  value={driverId}
-                  onValueChange={setDriverId}
-                  disabled={busy}
-                  error={create.fields?.driverId}
-                  options={[
-                    { value: "", label: "Selecione" },
-                    ...drivers.map((d) => ({ value: d.id, label: d.name })),
-                  ]}
-                />
-                <div className="form-grid">
-                  <DateField
-                    id={`${id}-date`}
-                    label="Vencimento"
-                    name="expiresOn"
-                    value={date}
-                    onValueChange={setDate}
-                    disabled={busy}
-                    error={create.fields?.expiresAt}
-                  />
-                  <Field
-                    id={`${id}-time`}
-                    type="time"
-                    label="Horário de Brasília"
-                    value={time}
-                    onChange={(e) => setTime(e.target.value)}
-                    disabled={busy}
-                  />
-                </div>
-                <div className={styles.controls}>
-                  <Button type="submit" busy={create.pending}>
-                    Criar link
-                  </Button>
-                </div>
-              </form>
-            )}
-            <ul className="record-list">
-              {accesses.map((a) => (
-                <li key={a.id} className="record-row">
-                  <div className="stack-small">
-                    <p className="record-title">{a.name}</p>
-                    <p className="muted">
-                      {formatDateTime(
-                        new Date(a.expiresAt * 1000).toISOString(),
-                      )}{" "}
-                      ·{" "}
-                      {a.revokedAt
-                        ? "Revogado"
-                        : a.expiresAt <= Math.floor(Date.now() / 1000)
-                          ? "Expirado"
-                          : a.activatedAt
-                            ? "Ativo"
-                            : "Não ativado"}
-                    </p>
-                  </div>
-                  {!a.revokedAt &&
-                    a.expiresAt > Math.floor(Date.now() / 1000) && (
-                      <Button
-                        variant="danger"
+                <div className={styles.clip}>
+                  <div className={`stack ${styles.formContent}`}>
+                    <form
+                      id={`${id}-form`}
+                      className="form-grid"
+                      noValidate
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        const targetDriver = selectedDriver;
+                        create.execute(
+                          () => createDeliveryAccessAction(eventId, input),
+                          (v) => {
+                            setCreating(false);
+                            setDriverId("");
+                            setCopied(false);
+                            setCreated({
+                              link: `${location.origin}/delivery-access#chave=${v.secret}`,
+                              driverName:
+                                targetDriver?.name ?? v.access.name ?? "",
+                              driverPhone: targetDriver?.phone ?? "",
+                            });
+                            router.refresh();
+                          },
+                        );
+                      }}
+                    >
+                      <div className="form-full">
+                        <SelectField
+                          id={`${id}-driver`}
+                          label="Entregador do evento"
+                          value={driverId}
+                          onValueChange={setDriverId}
+                          disabled={busy}
+                          error={create.fields?.driverId}
+                          options={[
+                            { value: "", label: "Selecione" },
+                            ...drivers.map((d) => ({
+                              value: d.id,
+                              label: d.name,
+                            })),
+                          ]}
+                        />
+                      </div>
+                      <DateField
+                        id={`${id}-date`}
+                        label="Data de vencimento"
+                        name="expiresOn"
+                        value={date}
+                        onValueChange={setDate}
                         disabled={busy}
-                        onClick={() => setRevoking(a)}
+                        error={create.fields?.expiresAt}
+                      />
+                      <Field
+                        id={`${id}-time`}
+                        type="time"
+                        label="Horário de vencimento (Brasília)"
+                        aria-invalid={!!create.fields?.expiresAt}
+                        aria-describedby={
+                          create.fields?.expiresAt
+                            ? `${id}-date-error`
+                            : undefined
+                        }
+                        value={time}
+                        required
+                        onChange={(e) => setTime(e.target.value)}
+                        disabled={busy}
+                      />
+                    </form>
+                    <div className="action-group">
+                      <Button
+                        type="submit"
+                        form={`${id}-form`}
+                        busy={create.pending}
                       >
-                        Revogar
+                        Criar acesso
                       </Button>
-                    )}
-                </li>
-              ))}
-            </ul>
-            {!accesses.length && <p>Nenhum acesso criado.</p>}
+                    </div>
+                  </div>
+                </div>
+              </section>
+            </div>
+            {accesses.length ? (
+              <ul className="record-list">
+                {accesses.map((a) => (
+                  <li key={a.id} className="record-row">
+                    <div>
+                      <p className="record-title">{a.name}</p>
+                      <p className="muted record-meta">
+                        {a.revokedAt
+                          ? "Revogado"
+                          : a.expiresAt <= Math.floor(Date.now() / 1000)
+                            ? "Encerrado"
+                            : a.activatedAt
+                              ? "Ativado"
+                              : "Aguardando ativação"}{" "}
+                        ·{" "}
+                        {formatDateTime(
+                          new Date(a.expiresAt * 1000).toISOString(),
+                        )}
+                      </p>
+                    </div>
+                    {!a.revokedAt &&
+                      a.expiresAt > Math.floor(Date.now() / 1000) && (
+                        <Button
+                          variant="danger"
+                          disabled={busy}
+                          onClick={() => setRevoking(a)}
+                        >
+                          Revogar
+                        </Button>
+                      )}
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="muted">Nenhum acesso criado.</p>
+            )}
           </div>
         </Modal>
       )}
-      {link && (
+      {created && (
         <Modal
           open
           title="Acesso criado"
           onClose={closeResult}
           footer={
-            <Button variant="danger" onClick={closeResult}>
+            <Button variant="neutral" onClick={closeResult}>
               Fechar
             </Button>
           }
         >
           <div className="stack">
-            <p>
-              A primeira pessoa com este link poderá ativá-lo. O acesso ficará
-              vinculado ao navegador até vencer ou ser revogado.
+            <p className="muted record-meta">
+              Envie agora: aparece só uma vez e vale para um navegador.
             </p>
-            <div className={styles.qr}>
-              <QRCodeSVG value={link} size={192} />
+            <div className={styles.qrCode}>
+              <QRCodeSVG
+                value={created.link}
+                size={256}
+                marginSize={4}
+                title="QR code do acesso do entregador"
+              />
             </div>
-            <Field
-              id={`${id}-link`}
-              label="Link de acesso"
-              readOnly
-              value={link}
-            />
-            <CopyButton text={link} />
+            <div className={styles.linkShareRow}>
+              <Field
+                id={`${id}-link`}
+                label="Link de acesso"
+                type="text"
+                readOnly
+                autoComplete="off"
+                value={created.link}
+                trailing={
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    iconOnly
+                    className={fieldStyles.trailing}
+                    aria-label={copied ? "Link copiado" : "Copiar link"}
+                    title={copied ? "Link copiado" : "Copiar link"}
+                    onClick={async () => {
+                      try {
+                        await navigator.clipboard.writeText(created.link);
+                        setCopied(true);
+                      } catch {
+                        setCopied(false);
+                        create.showError({
+                          code: "CLIPBOARD_FAILED",
+                          category: "unexpected",
+                          message:
+                            "Não foi possível copiar. Selecione o link e copie manualmente.",
+                        });
+                      }
+                    }}
+                  >
+                    <Icon name={copied ? "check" : "copy"} />
+                  </Button>
+                }
+              />
+              {created.driverPhone ? (
+                <a
+                  href={deliveryAccessWhatsAppUrl({
+                    phone: created.driverPhone,
+                    driverName: created.driverName,
+                    eventName,
+                    link: created.link,
+                  })}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className={buttonClassName({
+                    variant: "primary",
+                    iconOnly: true,
+                  })}
+                  aria-label="Enviar pelo WhatsApp"
+                  title="Enviar pelo WhatsApp"
+                >
+                  <Icon name="share" />
+                </a>
+              ) : (
+                <Button
+                  type="button"
+                  variant="neutral"
+                  iconOnly
+                  disabled
+                  aria-label="Sem telefone cadastrado para compartilhar"
+                  title="Sem telefone cadastrado"
+                >
+                  <Icon name="share" />
+                </Button>
+              )}
+            </div>
+            <span className="sr-only" role="status">
+              {copied ? "Link copiado." : ""}
+            </span>
           </div>
         </Modal>
       )}
@@ -265,17 +419,13 @@ export function DeliveryAccesses({
           message="Os dados do acesso ainda não foram salvos."
           confirmLabel="Descartar"
           onCancel={() => setDiscard(false)}
-          onConfirm={() => {
-            setCreating(false);
-            setManaging(false);
-            setDiscard(false);
-          }}
+          onConfirm={finishClose}
         />
       )}
       {revoking && (
         <ConfirmationModal
           title="Revogar acesso?"
-          message="O entregador deixará de acessar suas rotas por este link."
+          message={`O acesso de ${revoking.name} será encerrado neste navegador.`}
           confirmLabel="Revogar"
           busy={revoke.pending}
           onCancel={() => setRevoking(null)}
@@ -284,6 +434,7 @@ export function DeliveryAccesses({
               () => revokeDeliveryAccessAction(eventId, revoking.id),
               () => {
                 setRevoking(null);
+                toast("Acesso revogado.");
                 router.refresh();
               },
             )

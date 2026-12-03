@@ -8,8 +8,11 @@ import { D1DeliveryRepository } from "@/server/deliveries/infrastructure/d1-deli
 import { SaveDriverUseCase } from "@/server/deliveries/use-cases/save-driver.use-case";
 import { SaveDeliverySettingsUseCase } from "@/server/deliveries/use-cases/save-delivery-settings.use-case";
 import { SaveRouteUseCase } from "@/server/deliveries/use-cases/save-route.use-case";
+import { ListDeliveriesUseCase } from "@/server/deliveries/use-cases/list-deliveries.use-case";
 import { MoveDeliveryUseCase } from "@/server/deliveries/use-cases/move-delivery.use-case";
 import { DeliverOrderUseCase } from "@/server/deliveries/use-cases/deliver-order.use-case";
+import { ReorderDriverRouteUseCase } from "@/server/deliveries/use-cases/reorder-driver-route.use-case";
+import { FinalizeRouteUseCase } from "@/server/deliveries/use-cases/finalize-route.use-case";
 import { CreateDeliveryAccessUseCase } from "@/server/deliveries/use-cases/create-delivery-access.use-case";
 import { ResolveDeliveryAccessUseCase } from "@/server/deliveries/use-cases/resolve-delivery-access.use-case";
 import { ListDriverDeliveriesUseCase } from "@/server/deliveries/use-cases/list-driver-deliveries.use-case";
@@ -171,7 +174,7 @@ describe("rotas de entrega", () => {
       s.orders[0]!.id,
     ]);
   });
-  it("entrega/desfaz com autoria do acesso, baixa física única e sem alterar dinheiro", async () => {
+  it("entrega/desfaz com autoria do acesso, baixa física única e devolve ao desfazer", async () => {
     const s = await setup(),
       route = await s.route([s.orders[0]!.id]),
       a = await access(s);
@@ -328,6 +331,188 @@ describe("rotas de entrega", () => {
     await expect(s.route([s.orders[0]!.id], uuid())).rejects.toMatchObject({
       details: { code: "DELIVERY_CHANGED" },
     });
+  });
+  it("informa a quantidade de pedidos de entrega ainda sem rota", async () => {
+    const s = await setup(),
+      list = new ListDeliveriesUseCase(s.repo, h.events);
+    expect((await list.execute(h.actor, s.event.id, {})).unassignedCount).toBe(
+      3,
+    );
+    await s.route([s.orders[0]!.id, s.orders[1]!.id]);
+    expect((await list.execute(h.actor, s.event.id, {})).unassignedCount).toBe(
+      1,
+    );
+    await s.route([s.orders[2]!.id]);
+    expect((await list.execute(h.actor, s.event.id, {})).unassignedCount).toBe(
+      0,
+    );
+  });
+  it("exige estoque ao montar rota, permite confirmar falta em lote e baixa na entrega", async () => {
+    const box = await h.box(),
+      event = await new CreateEventUseCase(h.events, h.boxes).execute(h.actor, {
+        ...eventInput(box.id),
+        deliveryEnabled: true,
+      });
+    const repo = new D1DeliveryRepository(h.db),
+      driver = await new SaveDriverUseCase(repo, h.events).execute(
+        h.actor,
+        event.id,
+        {
+          id: uuid(),
+          requestId: uuid(),
+          version: 0,
+          name: "Entregador sintético",
+          phone: "",
+        },
+      );
+    await new SaveDeliverySettingsUseCase(repo, h.events).execute(
+      h.actor,
+      event.id,
+      { requestId: uuid(), version: 0, origin, driverIds: [driver.id] },
+    );
+    const productId = event.products[0]!.id;
+    const order = await new CreateOrderUseCase(h.events).execute(
+      h.actor,
+      event.id,
+      {
+        requestId: uuid(),
+        catalogVersion: event.version,
+        customerName: "Cliente sem estoque",
+        note: "",
+        items: [{ productId, quantity: 3 }],
+        total: "30",
+        paid: false,
+        cash: "0",
+        pix: "0",
+        fulfillmentMode: "delivery",
+        address: origin,
+        contactPhone: "",
+      },
+    );
+    const save = new SaveRouteUseCase(repo, h.events),
+      auth = new ResolveDeliveryAccessUseCase(repo, h.events, credentialCodec),
+      deliver = new DeliverOrderUseCase(repo, h.events, auth),
+      routeId = uuid(),
+      requestId = uuid();
+    await expect(
+      save.execute(h.actor, event.id, {
+        id: routeId,
+        requestId,
+        version: 0,
+        name: "Viagem sem estoque",
+        driverId: driver.id,
+        orderIds: [order.id],
+      }),
+    ).rejects.toMatchObject({
+      details: {
+        code: "STOCK_INSUFFICIENT",
+        stockShortages: [{ productId, requested: 3, available: 0, missing: 3 }],
+      },
+    });
+    const savedRoute = await save.execute(h.actor, event.id, {
+      id: routeId,
+      requestId,
+      version: 0,
+      name: "Viagem sem estoque",
+      driverId: driver.id,
+      orderIds: [order.id],
+      stockConfirmation: [{ productId, missing: 3, available: 0 }],
+    });
+    expect(await h.events.orderStockBalances(event.id)).toContainEqual({
+      productId,
+      quantity: 3,
+    });
+    await deliver.execute(
+      { kind: "user", session: h.actor },
+      event.id,
+      order.id,
+      {
+        requestId: uuid(),
+        routeId: savedRoute.id,
+        version: order.version,
+        fulfilled: true,
+      },
+    );
+    expect(await h.events.orderStockBalances(event.id)).toContainEqual({
+      productId,
+      quantity: 0,
+    });
+  });
+  it("permite ao entregador reordenar sua própria rota sem adicionar ou remover pedidos", async () => {
+    const s = await setup(),
+      route = await s.route([s.orders[0]!.id, s.orders[1]!.id]),
+      a = await access(s),
+      reorder = new ReorderDriverRouteUseCase(s.repo, s.auth);
+    const updated = await reorder.execute(a.credential, s.event.id, {
+      requestId: uuid(),
+      routeId: route.id,
+      version: route.version,
+      orderIds: [s.orders[1]!.id, s.orders[0]!.id],
+    });
+    expect(updated.orderIds).toEqual([s.orders[1]!.id, s.orders[0]!.id]);
+    await expect(
+      reorder.execute(a.credential, s.event.id, {
+        requestId: uuid(),
+        routeId: route.id,
+        version: updated.version,
+        orderIds: [s.orders[1]!.id],
+      }),
+    ).rejects.toMatchObject({ details: { code: "DELIVERY_CHANGED" } });
+    await expect(
+      reorder.execute(a.credential, s.event.id, {
+        requestId: uuid(),
+        routeId: route.id,
+        version: updated.version,
+        orderIds: [s.orders[1]!.id, s.orders[0]!.id, s.orders[2]!.id],
+      }),
+    ).rejects.toMatchObject({ details: { code: "DELIVERY_CHANGED" } });
+  });
+  it("finaliza rota somente com todas as entregas concluídas e bloqueia alterações posteriores", async () => {
+    const s = await setup(),
+      route = await s.route([s.orders[0]!.id, s.orders[1]!.id]),
+      a = await access(s),
+      finalize = new FinalizeRouteUseCase(s.repo, h.events),
+      reorder = new ReorderDriverRouteUseCase(s.repo, s.auth),
+      driverIdentity = {
+        kind: "temporary" as const,
+        credential: a.credential,
+      };
+    await expect(
+      finalize.execute(h.actor, s.event.id, route.id, {
+        requestId: uuid(),
+        version: route.version,
+      }),
+    ).rejects.toMatchObject({ details: { code: "DELIVERY_CHANGED" } });
+    for (const order of [s.orders[0]!, s.orders[1]!]) {
+      await s.deliver.execute(driverIdentity, s.event.id, order.id, {
+        requestId: uuid(),
+        routeId: route.id,
+        version: order.version,
+        fulfilled: true,
+      });
+    }
+    const finalized = await finalize.execute(h.actor, s.event.id, route.id, {
+      requestId: uuid(),
+      version: route.version,
+    });
+    expect(finalized.finalizedAt).toBeTruthy();
+    const deliveredFirst = (await h.events.findOrder(s.orders[0]!.id))!;
+    await expect(
+      s.deliver.execute(driverIdentity, s.event.id, deliveredFirst.id, {
+        requestId: uuid(),
+        routeId: route.id,
+        version: deliveredFirst.version,
+        fulfilled: false,
+      }),
+    ).rejects.toMatchObject({ details: { code: "DELIVERY_CHANGED" } });
+    await expect(
+      reorder.execute(a.credential, s.event.id, {
+        requestId: uuid(),
+        routeId: route.id,
+        version: finalized.version,
+        orderIds: [s.orders[1]!.id, s.orders[0]!.id],
+      }),
+    ).rejects.toMatchObject({ details: { code: "DELIVERY_CHANGED" } });
   });
 });
 

@@ -4,6 +4,8 @@ import { hasDatabaseError } from "@/shared/infrastructure/database-error";
 import { throwBusinessError } from "@/shared/errors/business-error";
 import { DEFAULT_PAGE_SIZE } from "@/shared/pagination";
 import { eventOrders } from "@/server/events/infrastructure/event-order.schema";
+import { productStockEntries } from "@/server/products/infrastructure/product-stock-entry.schema";
+import type { StockEntry } from "@/server/products/models/stock-entry.model";
 import type { Driver } from "../models/driver.model";
 import type { DeliveryRoute } from "../models/delivery-route.model";
 import type { DeliverySettings } from "../models/delivery-settings.model";
@@ -18,10 +20,14 @@ import { deliveryAccess as accesses } from "./delivery-access.schema";
 const readRoute = ({
   payloadJson,
   ...row
-}: typeof routes.$inferSelect): DeliveryRoute => ({
-  ...row,
-  orderIds: JSON.parse(payloadJson).orderIds,
-});
+}: typeof routes.$inferSelect): DeliveryRoute => {
+  const payload = JSON.parse(payloadJson);
+  return {
+    ...row,
+    orderIds: payload.orderIds,
+    finalizedAt: payload.finalizedAt ?? null,
+  };
+};
 const accessFields = {
   id: accesses.id,
   eventId: accesses.eventId,
@@ -74,9 +80,13 @@ export class D1DeliveryRepository implements DeliveryRepository {
       for (const code of [
         "DELIVERY_CHANGED",
         "DELIVERY_ORDER_ASSIGNED",
+        "STOCK_CHANGED",
+        "STOCK_LIMIT",
       ] as const)
         if (hasDatabaseError(cause, code))
           throwBusinessError({ code, category: "conflict" });
+      if (hasDatabaseError(cause, "INVALID_STOCK_INPUT"))
+        throwBusinessError({ code: "STOCK_CHANGED", category: "conflict" });
       throw cause;
     }
   }
@@ -146,7 +156,13 @@ export class D1DeliveryRepository implements DeliveryRepository {
     return this.db
       .select({ id: routes.id, name: routes.name, version: routes.version })
       .from(routes)
-      .where(and(eq(routes.eventId, eventId), eq(routes.cancelled, false)))
+      .where(
+        and(
+          eq(routes.eventId, eventId),
+          eq(routes.cancelled, false),
+          sql`json_extract(${routes.payloadJson}, '$.finalizedAt') IS NULL`,
+        ),
+      )
       .orderBy(asc(routes.name), asc(routes.id))
       .all();
   }
@@ -179,7 +195,7 @@ export class D1DeliveryRepository implements DeliveryRepository {
       .where(condition)
       .orderBy(
         asc(
-          sql`CASE WHEN NOT EXISTS(SELECT 1 FROM delivery_stops s JOIN event_orders o ON o.id=s.order_id WHERE s.route_id=delivery_routes.id AND coalesce(json_extract(o.payload_json,'$.fulfilled'),0)=0) THEN 2 WHEN delivery_routes.started_at IS NOT NULL THEN 0 ELSE 1 END`,
+          sql`CASE WHEN json_extract(delivery_routes.payload_json,'$.finalizedAt') IS NOT NULL THEN 3 WHEN NOT EXISTS(SELECT 1 FROM delivery_stops s JOIN event_orders o ON o.id=s.order_id WHERE s.route_id=delivery_routes.id AND coalesce(json_extract(o.payload_json,'$.fulfilled'),0)=0) THEN 2 WHEN delivery_routes.started_at IS NOT NULL THEN 0 ELSE 1 END`,
         ),
         desc(routes.updatedAt),
         asc(routes.id),
@@ -210,16 +226,30 @@ export class D1DeliveryRepository implements DeliveryRepository {
       .all();
     return rows.map(readOrder);
   }
-  async candidates(eventId: string, query: string, page: number) {
-    const search = `%${query.replace(/[!%_]/g, "!$&")}%`;
-    const condition = and(
+  private candidateCondition(eventId: string, query = "") {
+    const search = query ? `%${query.replace(/[!%_]/g, "!$&")}%` : "";
+    return and(
       eq(eventOrders.eventId, eventId),
       isNull(eventOrders.deletedAt),
       sql`json_extract(${eventOrders.payloadJson},'$.fulfillmentMode')='delivery'`,
       sql`coalesce(json_extract(${eventOrders.payloadJson},'$.fulfilled'),0)=0`,
       isNull(stops.orderId),
-      sql`${eventOrders.customerName} LIKE ${search} ESCAPE '!'`,
+      query
+        ? sql`${eventOrders.customerName} LIKE ${search} ESCAPE '!'`
+        : undefined,
     );
+  }
+  async unassignedCount(eventId: string) {
+    const row = await this.db
+      .select({ total: count() })
+      .from(eventOrders)
+      .leftJoin(stops, eq(stops.orderId, eventOrders.id))
+      .where(this.candidateCondition(eventId))
+      .get();
+    return row?.total ?? 0;
+  }
+  async candidates(eventId: string, query: string, page: number) {
+    const condition = this.candidateCondition(eventId, query);
     const total =
       (
         await this.db
@@ -246,11 +276,35 @@ export class D1DeliveryRepository implements DeliveryRepository {
       pageSize: DEFAULT_PAGE_SIZE,
     };
   }
-  async saveRoutes(changes: { value: DeliveryRoute; expected: number }[]) {
+  async activeRoutePendingQuantities(eventId: string, excludeRouteId?: string) {
+    return this.db.all<{ productId: string; quantity: number }>(sql`
+      SELECT json_extract(i.value, '$.id') AS productId,
+        sum(json_extract(i.value, '$.quantity')) AS quantity
+      FROM delivery_stops s
+      JOIN delivery_routes r ON r.id = s.route_id
+      JOIN event_orders o ON o.id = s.order_id,
+        json_each(o.payload_json, '$.items') i
+      WHERE r.event_id = ${eventId} AND r.cancelled = 0
+        AND (${excludeRouteId ? sql`r.id != ${excludeRouteId}` : sql`1`})
+        AND o.deleted_at IS NULL
+        AND coalesce(json_extract(o.payload_json, '$.fulfilled'), 0) = 0
+      GROUP BY json_extract(i.value, '$.id')
+    `);
+  }
+  async saveRoutes(
+    changes: { value: DeliveryRoute; expected: number }[],
+    additions?: (StockEntry & { expectedPhysical: number })[],
+  ) {
     return this.write(async () => {
       const statements = changes.map(({ value, expected }) => {
-        const { orderIds, ...row } = value;
-        const data = { ...row, payloadJson: JSON.stringify({ orderIds }) };
+        const { orderIds, finalizedAt, ...row } = value;
+        const data = {
+          ...row,
+          payloadJson: JSON.stringify({
+            orderIds,
+            ...(finalizedAt ? { finalizedAt } : {}),
+          }),
+        };
         return expected === 0
           ? this.db
               .insert(routes)
@@ -264,13 +318,28 @@ export class D1DeliveryRepository implements DeliveryRepository {
               })
               .where(eq(routes.id, value.id));
       });
-      const [first, ...rest] = statements;
+      const target = changes[0];
+      if (!target) return false;
+      const routeGuard =
+        target.expected === 0
+          ? sql`NOT EXISTS(SELECT 1 FROM delivery_routes WHERE id=${target.value.id})`
+          : sql`EXISTS(SELECT 1 FROM delivery_routes WHERE id=${target.value.id} AND version=${target.expected} AND cancelled=0)`;
+      const inserts = (additions ?? []).map(({ expectedPhysical, ...entry }) =>
+        this.db.insert(productStockEntries).values({
+          ...entry,
+          quantity: sql`CASE WHEN ${routeGuard}
+              AND coalesce((SELECT quantity FROM product_stock_balances WHERE event_id=${entry.eventId} AND product_id=${entry.productId}),0)=${expectedPhysical}
+              THEN ${entry.quantity} ELSE 0 END`,
+        }),
+      );
+      const batchStatements = [...inserts, ...statements];
+      const [first, ...rest] = batchStatements;
       if (!first) return false;
       const results: { meta: { changes: number } }[] = await this.db.batch([
         first,
         ...rest,
       ]);
-      return results.every((r) => r.meta.changes > 0);
+      return results.slice(inserts.length).every((r) => r.meta.changes > 0);
     });
   }
   async accessByCredential(hash: string) {

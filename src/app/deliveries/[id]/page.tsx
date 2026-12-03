@@ -4,9 +4,9 @@ import { executeOperation } from "@/shared/errors/execute-operation";
 import { PageFailure } from "@/components/ui/page-failure";
 import { PageHeader } from "@/components/layout/page-header";
 import { Pagination } from "@/components/ui/pagination";
-import { DeliveryRouteList } from "@/presentation/deliveries/components/delivery-route-list";
+import { DriverDeliveryBoard } from "@/presentation/deliveries/components/driver-delivery-board";
 import { DeliveryAddress } from "@/presentation/deliveries/components/delivery-address";
-import { RefreshDeliveries } from "@/presentation/deliveries/components/refresh-deliveries";
+import { DeliveryLiveSync } from "@/presentation/deliveries/components/delivery-live-sync";
 import styles from "@/presentation/deliveries/components/deliveries.module.css";
 export const metadata = {
   title: "Minhas entregas",
@@ -39,25 +39,28 @@ export default async function DriverPage({
   return (
     <main className={`${styles.shell} stack`}>
       <PageHeader
-        icon="calendar"
+        icon="route"
         title="Minhas entregas"
         description={
           result.ok
             ? `${result.value.eventName} · ${result.value.driverName}`
             : "Acesso às entregas"
         }
-        actions={<RefreshDeliveries />}
       />
       {result.ok ? (
         <>
+          <DeliveryLiveSync eventId={id} />
           {result.value.origin && (
-            <section className="stack-small">
-              <h2>Ponto de saída</h2>
-              <DeliveryAddress address={result.value.origin} navigation />
-            </section>
+            <dl className="details">
+              <div>
+                <dt>Ponto de saída</dt>
+                <dd>
+                  <DeliveryAddress address={result.value.origin} navigation />
+                </dd>
+              </div>
+            </dl>
           )}
-          <DeliveryRouteList
-            temporary
+          <DriverDeliveryBoard
             eventId={id}
             routes={result.value.routes.items}
           />
