@@ -50,10 +50,7 @@ export class D1SharedStockRepository implements SharedStockRepository {
         .onConflictDoNothing({ target: productStockLinks.id })
         .run();
     } catch (cause) {
-      if (
-        hasDatabaseError(cause, "STOCK_CHANGED") ||
-        hasDatabaseError(cause, "INVALID_STOCK_INPUT")
-      ) {
+      if (hasDatabaseError(cause, "STOCK_CHANGED")) {
         const saved = await this.findOperation(operation.id);
         if (
           saved?.actorId === operation.actorId &&
@@ -61,11 +58,7 @@ export class D1SharedStockRepository implements SharedStockRepository {
         )
           return;
       }
-      for (const code of [
-        "STOCK_CHANGED",
-        "STOCK_LIMIT",
-        "INVALID_STOCK_INPUT",
-      ] as const)
+      for (const code of ["STOCK_CHANGED", "STOCK_LIMIT"] as const)
         if (hasDatabaseError(cause, code))
           throwBusinessError({ code, category: "conflict" });
       throw cause;

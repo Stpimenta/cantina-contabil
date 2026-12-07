@@ -1,6 +1,6 @@
 {
   "name": "cantina-contabil",
-  "version": "0.6.32",
+  "version": "0.6.33",
   "private": true,
   "scripts": {
     "dev": "node scripts/dev.mjs",

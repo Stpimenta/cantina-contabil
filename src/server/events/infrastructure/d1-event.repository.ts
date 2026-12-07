@@ -315,10 +315,7 @@ export class D1EventRepository implements EventRepository {
       const results = await execute();
       return results[0];
     } catch (cause) {
-      if (
-        hasDatabaseError(cause, "STOCK_CHANGED") ||
-        hasDatabaseError(cause, "INVALID_STOCK_INPUT")
-      ) {
+      if (hasDatabaseError(cause, "STOCK_CHANGED")) {
         const current = await this.find(event.id);
         if (
           current?.lastOperation === event.lastOperation &&
@@ -522,15 +519,13 @@ export class D1EventRepository implements EventRepository {
         const results = await this.db.batch([first!, ...rest, insert]);
         return results[results.length - 1];
       } catch (cause) {
-        const current = await this.findOrder(o.id);
+        const current = await this.findOrder(o.id).catch(() => null);
         if (
           current?.lastOperation === o.lastOperation &&
           current.fingerprint === o.fingerprint &&
           current.updatedBy === o.updatedBy
         )
           return { meta: { changes: 0 } };
-        if (hasDatabaseError(cause, "INVALID_STOCK_INPUT"))
-          throwBusinessError({ code: "STOCK_CHANGED", category: "conflict" });
         throw cause;
       }
     }, o);
@@ -599,15 +594,13 @@ export class D1EventRepository implements EventRepository {
         const results = await this.db.batch([first!, ...rest, update]);
         return results[results.length - 1];
       } catch (cause) {
-        const current = await this.findOrder(o.id);
+        const current = await this.findOrder(o.id).catch(() => null);
         if (
           current?.lastOperation === o.lastOperation &&
           current.fingerprint === o.fingerprint &&
           current.updatedBy === o.updatedBy
         )
           return { meta: { changes: 0 } };
-        if (hasDatabaseError(cause, "INVALID_STOCK_INPUT"))
-          throwBusinessError({ code: "STOCK_CHANGED", category: "conflict" });
         throw cause;
       }
     }, o);
