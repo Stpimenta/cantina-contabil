@@ -13,8 +13,13 @@ export function handleFailure<T>(
   error: unknown,
   context: Record<string, string | number> = {},
 ): Result<T> {
-  if (error instanceof BusinessError)
-    return failure(presentBusinessFailure(error.details));
+  if (error instanceof BusinessError) {
+    const presented = presentBusinessFailure(error.details);
+    if (error.details.category === "validation") return failure(presented);
+    const reference = crypto.randomUUID();
+    logFailure(operation, reference, error, context);
+    return failure({ ...presented, reference });
+  }
   const reference = crypto.randomUUID();
   logFailure(operation, reference, error, context);
   return failure({
