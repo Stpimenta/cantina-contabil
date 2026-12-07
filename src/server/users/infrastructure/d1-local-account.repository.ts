@@ -1,5 +1,6 @@
 import { events } from "@/server/events/infrastructure/event.schema";
 import { hasDatabaseError } from "@/shared/infrastructure/database-error";
+import { logFailure } from "@/shared/logging/logger";
 import { and, asc, count, eq, isNull, or, sql } from "drizzle-orm";
 import type { Database } from "@/shared/infrastructure/database";
 import type { LocalAccount } from "../models/local-account.model";
@@ -138,7 +139,16 @@ export class D1LocalAccountRepository implements LocalAccountRepository {
         .run();
       return result.meta.changes > 0;
     } catch (cause) {
-      if (hasDatabaseError(cause, "ACCOUNT_SCOPE_INVALID")) return false;
+      if (hasDatabaseError(cause, "ACCOUNT_SCOPE_INVALID")) {
+        logFailure("users.manage.scope-invalid", crypto.randomUUID(), cause, {
+          source:
+            "src/server/users/infrastructure/d1-local-account.repository.ts",
+          accountId: data.id,
+          expectedVersion: data.version,
+          role: data.role,
+        });
+        return false;
+      }
       throw cause;
     }
   }

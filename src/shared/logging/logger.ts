@@ -88,6 +88,13 @@ export function serializeError(
           details: error.details ? safeContext(error.details) : undefined,
         }
       : {}),
+    ...(error instanceof BusinessError
+      ? {
+          businessCode: error.details.code,
+          businessCategory: error.details.category,
+          issues: error.details.issues,
+        }
+      : {}),
     ...(error.cause !== undefined
       ? { cause: serializeError(error.cause, depth + 1) }
       : {}),
@@ -107,13 +114,12 @@ export function logFailure(
   error: unknown,
   context: Record<string, string | number> = {},
 ) {
-  if (error instanceof BusinessError) return;
   const safe = safeContext(context);
   const diagnostic = serializeError(error);
   console.error(
     JSON.stringify({
       timestamp: new Date().toISOString(),
-      level: "error",
+      level: error instanceof BusinessError ? "warn" : "error",
       environment: process.env.APP_ENV ?? "development",
       operation,
       source: safe.source,
@@ -121,9 +127,11 @@ export function logFailure(
       method: safe.method,
       reason: diagnostic.message,
       code:
-        error instanceof InfrastructureError
-          ? "SERVICE_UNAVAILABLE"
-          : "UNEXPECTED_ERROR",
+        error instanceof BusinessError
+          ? error.details.code
+          : error instanceof InfrastructureError
+            ? "SERVICE_UNAVAILABLE"
+            : "UNEXPECTED_ERROR",
       reference,
       context: safe,
       error: diagnostic,
