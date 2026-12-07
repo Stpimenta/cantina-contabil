@@ -526,6 +526,8 @@ export class D1EventRepository implements EventRepository {
           current.updatedBy === o.updatedBy
         )
           return { meta: { changes: 0 } };
+        if (hasDatabaseError(cause, "INVALID_STOCK_INPUT"))
+          throwBusinessError({ code: "STOCK_CHANGED", category: "conflict" });
         throw cause;
       }
     }, o);
@@ -601,6 +603,8 @@ export class D1EventRepository implements EventRepository {
           current.updatedBy === o.updatedBy
         )
           return { meta: { changes: 0 } };
+        if (hasDatabaseError(cause, "INVALID_STOCK_INPUT"))
+          throwBusinessError({ code: "STOCK_CHANGED", category: "conflict" });
         throw cause;
       }
     }, o);

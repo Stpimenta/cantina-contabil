@@ -1,4 +1,5 @@
 import { events } from "@/server/events/infrastructure/event.schema";
+import { hasDatabaseError } from "@/shared/infrastructure/database-error";
 import { and, asc, count, eq, isNull, or, sql } from "drizzle-orm";
 import type { Database } from "@/shared/infrastructure/database";
 import type { LocalAccount } from "../models/local-account.model";
@@ -95,46 +96,51 @@ export class D1LocalAccountRepository implements LocalAccountRepository {
     actorId: number,
     at: string,
   ) {
-    const result = await this.db
-      .update(localAccounts)
-      .set({
-        ...(data.restoreDeleted
-          ? {
-              deletedAt: null,
-              activatedAt: null,
-              requiresActivationName: true,
-            }
-          : {}),
-        role: data.role === "admin" ? "admin" : "operator",
-        accessRole: data.role,
-        accessJson: JSON.stringify({
-          cashBoxWriteIds: data.cashBoxWriteIds ?? [],
-          eventIds: data.eventIds ?? [],
-          eventWriteIds: data.eventWriteIds ?? [],
-        }),
-        state: data.blocked
-          ? "blocked"
-          : data.restoreDeleted
-            ? "pending"
-            : sql`CASE WHEN ${localAccounts.activatedAt} IS NULL THEN 'pending' ELSE 'active' END`,
-        cashBoxIdsJson: JSON.stringify(
-          data.role === "admin" ? [] : data.cashBoxIds,
-        ),
-        version: data.version + 1,
-        changedBy: actorId,
-        updatedAt: at,
-      })
-      .where(
-        and(
-          eq(localAccounts.id, data.id),
-          eq(localAccounts.version, data.version),
-          data.restoreDeleted
-            ? sql`${localAccounts.deletedAt} IS NOT NULL`
-            : isNull(localAccounts.deletedAt),
-        ),
-      )
-      .run();
-    return result.meta.changes > 0;
+    try {
+      const result = await this.db
+        .update(localAccounts)
+        .set({
+          ...(data.restoreDeleted
+            ? {
+                deletedAt: null,
+                activatedAt: null,
+                requiresActivationName: true,
+              }
+            : {}),
+          role: data.role === "admin" ? "admin" : "operator",
+          accessRole: data.role,
+          accessJson: JSON.stringify({
+            cashBoxWriteIds: data.cashBoxWriteIds ?? [],
+            eventIds: data.eventIds ?? [],
+            eventWriteIds: data.eventWriteIds ?? [],
+          }),
+          state: data.blocked
+            ? "blocked"
+            : data.restoreDeleted
+              ? "pending"
+              : sql`CASE WHEN ${localAccounts.activatedAt} IS NULL THEN 'pending' ELSE 'active' END`,
+          cashBoxIdsJson: JSON.stringify(
+            data.role === "admin" ? [] : data.cashBoxIds,
+          ),
+          version: data.version + 1,
+          changedBy: actorId,
+          updatedAt: at,
+        })
+        .where(
+          and(
+            eq(localAccounts.id, data.id),
+            eq(localAccounts.version, data.version),
+            data.restoreDeleted
+              ? sql`${localAccounts.deletedAt} IS NOT NULL`
+              : isNull(localAccounts.deletedAt),
+          ),
+        )
+        .run();
+      return result.meta.changes > 0;
+    } catch (cause) {
+      if (hasDatabaseError(cause, "ACCOUNT_SCOPE_INVALID")) return false;
+      throw cause;
+    }
   }
 
   async findByEmail(email: string) {
