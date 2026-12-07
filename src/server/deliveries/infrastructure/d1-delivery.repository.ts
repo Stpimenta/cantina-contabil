@@ -85,8 +85,6 @@ export class D1DeliveryRepository implements DeliveryRepository {
       ] as const)
         if (hasDatabaseError(cause, code))
           throwBusinessError({ code, category: "conflict" });
-      if (hasDatabaseError(cause, "INVALID_STOCK_INPUT"))
-        throwBusinessError({ code: "STOCK_CHANGED", category: "conflict" });
       throw cause;
     }
   }

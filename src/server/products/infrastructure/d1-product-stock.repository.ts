@@ -254,7 +254,6 @@ export class D1ProductStockRepository implements ProductStockRepository {
         "STOCK_ENTRY_REDUCTION_BLOCKED",
         "STOCK_CHANGED",
         "STOCK_LIMIT",
-        "INVALID_STOCK_INPUT",
       ] as const)
         if (hasDatabaseError(cause, code))
           throwBusinessError({ code, category: "conflict" });
@@ -288,7 +287,6 @@ export class D1ProductStockRepository implements ProductStockRepository {
         "STOCK_ENTRY_REDUCTION_BLOCKED",
         "STOCK_CHANGED",
         "STOCK_LIMIT",
-        "INVALID_STOCK_INPUT",
       ] as const)
         if (hasDatabaseError(cause, code))
           throwBusinessError({ code, category: "conflict" });
