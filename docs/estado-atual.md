@@ -6,12 +6,12 @@ Retomada curta. Use o [mapa de leitura](README.md) e os contratos das áreas.
 
 - Branch `fix/preserve-unhandled-error-trace`, criada a partir de `origin/main` (`bf348c0`, tag `v0.6.32`). Versão `0.6.33` preparada em `package.json` e nas duas entradas de `package-lock.json` (`validatePackageVersion` aprovado).
 - Correção do padrão de rastreio e tratamento de erros na infraestrutura (sem nova migração SQL):
-  - Remoção da captura de `ACCOUNT_SCOPE_INVALID` em [d1-local-account.repository.ts](../src/server/users/infrastructure/d1-local-account.repository.ts) para evitar conversão em `ACCOUNT_CHANGED` sem log/referência.
-  - Remoção da conversão de `INVALID_STOCK_INPUT` em `STOCK_CHANGED` (ou `BusinessError`) em [d1-event.repository.ts](../src/server/events/infrastructure/d1-event.repository.ts), [d1-shared-stock.repository.ts](../src/server/products/infrastructure/d1-shared-stock.repository.ts), [d1-delivery.repository.ts](../src/server/deliveries/infrastructure/d1-delivery.repository.ts) e [d1-product-stock.repository.ts](../src/server/products/infrastructure/d1-product-stock.repository.ts), preservando a propagação até `executeOperation` → `handleFailure` → `logFailure`.
+  - Remoção da conversão genérica de `INVALID_STOCK_INPUT` em `STOCK_CHANGED` / `BusinessError` em [d1-event.repository.ts](../src/server/events/infrastructure/d1-event.repository.ts) (no `catalogBatch`), [d1-shared-stock.repository.ts](../src/server/products/infrastructure/d1-shared-stock.repository.ts), [d1-delivery.repository.ts](../src/server/deliveries/infrastructure/d1-delivery.repository.ts) e [d1-product-stock.repository.ts](../src/server/products/infrastructure/d1-product-stock.repository.ts), preservando apenas os aborts atômicos de concorrência em `createOrder`/`updateOrder` e `ACCOUNT_SCOPE_INVALID` em [d1-local-account.repository.ts](../src/server/users/infrastructure/d1-local-account.repository.ts).
+  - Proteção da leitura de idempotência (`findOrder`) em [d1-event.repository.ts](../src/server/events/infrastructure/d1-event.repository.ts) para não mascarar a causa original do `batch`.
   - Registro técnico via `logFailure` no catch *best-effort* de [delivery-notifier.ts](../src/server/deliveries/infrastructure/delivery-notifier.ts).
 
 ## Banco, código e produção
 
 - **Migrações D1:** nenhuma migração nova nesta branch (última aplicada na `main`: [0040_event_shared_stock.sql](../migrations/0040_event_shared_stock.sql)).
-- **Verificações locais (07/12/2026):** `validatePackageVersion` (`0.6.32 -> 0.6.33`) e revisão estática do diff; `npm run typecheck`, `npm test` e `npm run deploy -- --build-only` pendentes de execução na revisão final antes do deploy.
-- **Produção:** branch `fix/preserve-unhandled-error-trace` (`0.6.33`) preparada localmente aguardando commit, `git push`, abertura e merge de PR; o deploy automático só ocorrerá após merge na `main` e confirmação do workflow do GitHub Actions.
+- **Verificações locais (07/12/2026):** `validatePackageVersion` (`0.6.32 -> 0.6.33`), `npm run typecheck` e `npm test` (39 arquivos, 454 testes aprovados em Miniflare descartável). `npm run deploy -- --build-only` pendente (será validado no CI do PR).
+- **Produção:** branch `fix/preserve-unhandled-error-trace` (`0.6.33`) preparada localmente; o deploy automático só ocorrerá após merge na `main` e confirmação do workflow do GitHub Actions.
