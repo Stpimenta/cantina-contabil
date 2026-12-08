@@ -100,6 +100,14 @@ export function UserList({ data }: { data?: Data }) {
     },
   });
   const open = (user?: UserEntry) => {
+    const activeBoxIds = new Set((data?.boxes ?? []).map((b) => b.id));
+    const activeEventIds = new Set((data?.events ?? []).map((e) => e.id));
+    const cashBoxIds = (user?.cashBoxIds ?? []).filter((id) =>
+      activeBoxIds.has(id),
+    );
+    const eventIds = (user?.eventIds ?? []).filter((id) =>
+      activeEventIds.has(id),
+    );
     const value: Draft = user
       ? {
           id: user.id,
@@ -107,10 +115,14 @@ export function UserList({ data }: { data?: Data }) {
           email: user.email,
           role: user.role,
           blocked: user.state === "blocked",
-          cashBoxIds: user.cashBoxIds,
-          cashBoxWriteIds: user.cashBoxWriteIds,
-          eventIds: user.eventIds,
-          eventWriteIds: user.eventWriteIds,
+          cashBoxIds,
+          cashBoxWriteIds: user.cashBoxWriteIds.filter((id) =>
+            cashBoxIds.includes(id),
+          ),
+          eventIds,
+          eventWriteIds: user.eventWriteIds.filter((id) =>
+            eventIds.includes(id),
+          ),
         }
       : {
           id: 0,

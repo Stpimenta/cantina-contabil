@@ -15,10 +15,13 @@ export class ListLocalAccountsUseCase {
   async execute(session: Session | null, input: unknown) {
     checkAdminAccess(session);
     const filters = parseInput(validateAccountList(input));
-    const [result, boxes] = await Promise.all([
+    const [result, boxes, events] = await Promise.all([
       this.accounts.list(filters.query, filters.page, DEFAULT_PAGE_SIZE),
       this.boxes.overview(),
+      this.accounts.eventOptions(),
     ]);
+    const activeBoxIds = new Set(boxes.map((b) => b.id));
+    const activeEventIds = new Set(events.map((e) => e.id));
     return {
       ...result,
       query: filters.query,
@@ -26,16 +29,24 @@ export class ListLocalAccountsUseCase {
       items: await Promise.all(
         result.items.map(async (a) => {
           const invitation = await this.lifecycle.latestInvitation(a.id);
+          const cashBoxIds = a.cashBoxIds.filter((id) => activeBoxIds.has(id));
+          const eventIds = (a.eventIds ?? []).filter((id) =>
+            activeEventIds.has(id),
+          );
           return {
             id: a.id,
             name: a.name,
             email: a.email,
             role: a.role,
             state: a.state,
-            cashBoxIds: a.cashBoxIds,
-            cashBoxWriteIds: a.cashBoxWriteIds ?? [],
-            eventIds: a.eventIds ?? [],
-            eventWriteIds: a.eventWriteIds ?? [],
+            cashBoxIds,
+            cashBoxWriteIds: (a.cashBoxWriteIds ?? []).filter((id) =>
+              cashBoxIds.includes(id),
+            ),
+            eventIds,
+            eventWriteIds: (a.eventWriteIds ?? []).filter((id) =>
+              eventIds.includes(id),
+            ),
             version: a.version,
             invitationExpiresAt: invitation?.expiresAt ?? null,
             invitationState: !invitation
@@ -50,7 +61,7 @@ export class ListLocalAccountsUseCase {
           };
         }),
       ),
-      events: await this.accounts.eventOptions(),
+      events,
       boxes: boxes.map((b) => ({ id: b.id, name: b.name })),
     };
   }
