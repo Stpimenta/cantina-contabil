@@ -553,3 +553,28 @@ it("cadastro já concluído repõe somente após confirmação e repete sem dupl
     2,
   );
 });
+it("cria pedido já retirado em evento sem entrega com confirmação de falta no estoque", async () => {
+  const { event, stock, productId } = await setup(3);
+  const create = new CreateOrderUseCase(h.events);
+  const data = {
+    ...input(productId, 8),
+    fulfilled: true,
+  };
+  await expect(create.execute(h.actor, event.id, data)).rejects.toMatchObject({
+    details: {
+      code: "STOCK_INSUFFICIENT",
+      stockShortages: [{ productId, requested: 8, available: 3, missing: 5 }],
+    },
+  });
+  expect(await h.events.findOrder(data.requestId)).toBeNull();
+  const saved = await create.execute(h.actor, event.id, {
+    ...data,
+    stockConfirmation: [{ productId, available: 3, missing: 5 }],
+  });
+  expect(saved.withdrawals).toEqual([{ productId, quantity: 8 }]);
+  expect(saved.fulfilled).toBe(false);
+  expect(await stock.balances(event.id)).toContainEqual({
+    productId,
+    quantity: 0,
+  });
+});
