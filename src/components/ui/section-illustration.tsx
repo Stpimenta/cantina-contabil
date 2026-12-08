@@ -10,6 +10,7 @@ const illustrations = {
   rotas: "/illustrations/empty-states/rotas.svg",
   insumos: "/illustrations/empty-states/insumos.svg",
   historico: "/illustrations/empty-states/historico.svg",
+  planilhas: "/illustrations/empty-states/planilhas.svg",
 } as const;
 
 export type SectionArea = keyof typeof illustrations;

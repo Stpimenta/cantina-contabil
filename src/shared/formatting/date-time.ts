@@ -30,7 +30,10 @@ export function formatDateOnly(value: string) {
   const [year, month, day] = value.split("-");
   return `${day}/${month}/${year}`;
 }
-export function currentDateInSaoPaulo() {
-  const formatted = parts(dateTime, new Date());
+export function dateInSaoPaulo(value: string | Date) {
+  const formatted = parts(dateTime, new Date(value));
   return `${formatted.year}-${formatted.month}-${formatted.day}`;
+}
+export function currentDateInSaoPaulo() {
+  return dateInSaoPaulo(new Date());
 }

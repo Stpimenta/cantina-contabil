@@ -77,6 +77,8 @@ const messages: Record<BusinessCode, string> = {
   INVALID_EVENT_INPUT: "Confira os dados do evento e dos produtos.",
   INVALID_ORDER_INPUT: "Confira os dados do pedido e o pagamento.",
   EVENT_NOT_FOUND: "O evento ou pedido não foi encontrado.",
+  INVALID_SHEET_INPUT:
+    "Confira o período: informe as duas datas, com a inicial antes da final.",
   EVENT_CHANGED:
     "Os dados foram alterados por outra pessoa. Atualize a página antes de tentar novamente.",
   INVALID_ORDER_PRODUCT:
