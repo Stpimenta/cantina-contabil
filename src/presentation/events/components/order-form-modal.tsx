@@ -76,7 +76,20 @@ export function OrderFormModal({
     order?.address ?? { ...emptyOrderAddress },
   );
   const [contactPhone, setContactPhone] = useState(order?.contactPhone ?? "");
-  const [fulfilled, setFulfilled] = useState(order?.fulfilled ?? false);
+  const usesWithdrawals = !event.deliveryEnabled && !event.canteenEnabled;
+  const initialFulfilled = !order
+    ? false
+    : usesWithdrawals
+      ? order.items.every(
+          (p) =>
+            (order.withdrawals?.find((w) => w.productId === p.id)?.quantity ??
+              0) === p.quantity,
+        )
+      : event.canteenEnabled
+        ? !!order.collected
+        : order.fulfilled;
+  const [fulfilled, setFulfilled] = useState(initialFulfilled);
+  const [fulfillmentTouched, setFulfillmentTouched] = useState(false);
   const mapsUrl = orderMapsUrl(address);
   const [pickupOn, setPickupOn] = useState(order?.pickupOn ?? "");
   const [note, setNote] = useState(order?.note ?? "");
@@ -167,6 +180,7 @@ export function OrderFormModal({
       fieldIds[`address.${field}`] = `${id}-address-${field}`;
     fieldIds.address = `${id}-address-street`;
   }
+  fieldIds.fulfilled = `${id}-fulfilled`;
   fieldIds.pickupOn = `${id}-pickup-on`;
   fieldIds.note = `${id}-note`;
   const input = {
@@ -179,7 +193,10 @@ export function OrderFormModal({
     address:
       event.deliveryEnabled && fulfillmentMode === "delivery" ? address : null,
     contactPhone: event.deliveryEnabled ? contactPhone : "",
-    fulfilled: event.deliveryEnabled ? fulfilled : false,
+    fulfilled:
+      event.deliveryEnabled || !order || fulfillmentTouched
+        ? fulfilled
+        : undefined,
     customerName,
     pickupOn,
     note,
@@ -818,6 +835,23 @@ export function OrderFormModal({
                       </>
                     )}
                   </>
+                )}
+                {!event.deliveryEnabled && (
+                  <SelectField
+                    id={`${id}-fulfilled`}
+                    label="Retirada"
+                    value={fulfilled ? "done" : "pending"}
+                    onValueChange={(v) => {
+                      setFulfillmentTouched(true);
+                      setFulfilled(v === "done");
+                    }}
+                    disabled={pending}
+                    error={fields?.fulfilled}
+                    options={[
+                      { value: "pending", label: "A retirar" },
+                      { value: "done", label: "Retirado" },
+                    ]}
+                  />
                 )}
               </div>
               <OrderReceiptUpload

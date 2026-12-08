@@ -56,10 +56,7 @@ export function orderFields(
     });
   if (
     !event.deliveryEnabled &&
-    (data.fulfillmentMode ||
-      data.address ||
-      data.contactPhone ||
-      data.fulfilled)
+    (data.fulfillmentMode || data.address || data.contactPhone)
   )
     throwBusinessError({
       code: "EVENT_DELIVERY_DISABLED",
@@ -85,6 +82,7 @@ export function orderFields(
     };
   });
   if (
+    data.fulfilled !== false &&
     current?.withdrawals?.some(
       (w) =>
         w.quantity > (items.find((i) => i.id === w.productId)?.quantity ?? 0),
@@ -92,6 +90,7 @@ export function orderFields(
   )
     throwBusinessError({ code: "ORDER_BELOW_WITHDRAWN", category: "conflict" });
   if (
+    data.fulfilled !== false &&
     (current?.fulfilled || current?.collected) &&
     current.items.some(
       (item) =>
@@ -106,27 +105,39 @@ export function orderFields(
   );
   if (subtotal > BigInt(Number.MAX_SAFE_INTEGER))
     throwBusinessError({ code: "AMOUNT_LIMIT", category: "validation" });
-  return {
-    ...(event.canteenEnabled ? { collected: current?.collected ?? false } : {}),
-    ...(!event.deliveryEnabled && !event.canteenEnabled
-      ? {
-          ...(event.kind === "product_category"
-            ? { pickupOn: data.pickupOn }
-            : {}),
-          withdrawals:
-            current &&
+  const usesWithdrawals = !event.deliveryEnabled && !event.canteenEnabled;
+  const withdrawals = !usesWithdrawals
+    ? undefined
+    : data.fulfilled === true
+      ? items.map((item) => ({
+          productId: item.id,
+          quantity: item.quantity,
+        }))
+      : data.fulfilled === false
+        ? []
+        : current &&
             current.items.every((item) =>
               current.withdrawals?.some(
                 (w) => w.productId === item.id && w.quantity === item.quantity,
               ),
             )
-              ? items.map((item) => ({
-                  productId: item.id,
-                  quantity: item.quantity,
-                }))
-              : (current?.withdrawals?.filter((w) =>
-                  items.some((i) => i.id === w.productId),
-                ) ?? []),
+          ? items.map((item) => ({
+              productId: item.id,
+              quantity: item.quantity,
+            }))
+          : (current?.withdrawals?.filter((w) =>
+              items.some((i) => i.id === w.productId),
+            ) ?? []);
+  return {
+    ...(event.canteenEnabled
+      ? { collected: data.fulfilled ?? current?.collected ?? false }
+      : {}),
+    ...(usesWithdrawals
+      ? {
+          ...(event.kind === "product_category"
+            ? { pickupOn: data.pickupOn }
+            : {}),
+          withdrawals,
         }
       : {}),
     customerName: data.customerName,
@@ -134,7 +145,7 @@ export function orderFields(
     fulfillmentMode: data.fulfillmentMode,
     address: data.address,
     contactPhone: data.contactPhone,
-    fulfilled: data.fulfilled,
+    fulfilled: event.deliveryEnabled ? (data.fulfilled ?? false) : false,
     items,
     totalCents: data.total,
     paid: data.paid,

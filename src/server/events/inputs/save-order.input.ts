@@ -42,12 +42,12 @@ const fulfillmentSchema = z
     fulfillmentMode: z.enum(["delivery", "pickup"]).nullable().default(null),
     address: orderAddressSchema.nullable().default(null),
     contactPhone: contactPhoneSchema.default(""),
-    fulfilled: z.boolean().default(false),
+    fulfilled: z.boolean().optional(),
   })
   .superRefine((data, ctx) => {
     if (data.fulfillmentMode !== "delivery" && data.address)
       ctx.addIssue({ code: "custom", path: ["address"] });
-    if (!data.fulfillmentMode && (data.fulfilled || data.contactPhone))
+    if (!data.fulfillmentMode && data.contactPhone)
       ctx.addIssue({ code: "custom", path: ["fulfillmentMode"] });
   });
 const paymentSchema = z
