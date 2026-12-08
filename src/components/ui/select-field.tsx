@@ -211,7 +211,11 @@ export function SelectField({
       ref={root}
       className={fieldStyles.root}
       onBlur={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget)) close();
+        if (
+          event.relatedTarget &&
+          !event.currentTarget.contains(event.relatedTarget)
+        )
+          close();
       }}
     >
       <label id={`${id}-label`} htmlFor={id}>

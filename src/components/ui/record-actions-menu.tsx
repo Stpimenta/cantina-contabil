@@ -75,7 +75,11 @@ export function RecordActionsMenu({
       ref={root}
       className={styles.root}
       onBlur={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget)) close();
+        if (
+          event.relatedTarget &&
+          !event.currentTarget.contains(event.relatedTarget)
+        )
+          close();
       }}
     >
       <Button
