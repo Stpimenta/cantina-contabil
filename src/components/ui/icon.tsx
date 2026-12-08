@@ -27,6 +27,13 @@ const paths = {
     </>
   ),
   upload: <path d="M12 16V3m-5 5 5-5 5 5M4 16v5h16v-5" />,
+  download: <path d="M12 3v13m-5-5 5 5 5-5M4 16v5h16v-5" />,
+  sheet: (
+    <>
+      <rect x="3" y="3.5" width="18" height="17" rx="2.5" />
+      <path d="M3 9h18M3 14.5h18M9.5 9v11.5" />
+    </>
+  ),
   calendar: (
     <>
       <rect x="3" y="5" width="18" height="16" rx="2" />

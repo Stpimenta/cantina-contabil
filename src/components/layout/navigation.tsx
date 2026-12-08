@@ -73,6 +73,17 @@ export function Navigation({ onNavigate }: { onNavigate?: () => void }) {
           Movimentações
         </Link>
       )}
+      {!isOperator && (
+        <Link
+          className={styles.link}
+          href="/sheets"
+          aria-current={pathname.startsWith("/sheets") ? "page" : undefined}
+          onClick={onNavigate}
+        >
+          <Icon name="sheet" />
+          Planilhas
+        </Link>
+      )}
       {isAdmin && (
         <Link
           className={styles.link}

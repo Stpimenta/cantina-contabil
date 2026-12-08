@@ -32,6 +32,7 @@ Cada arquivo reúne regras/dados, fluxo/UX e composição visual **somente daque
 | Etapas, endereço/CEP, entregadores, rotas e acesso às entregas | [Entregas e endereços](funcionalidades/entregas-e-enderecos.md)       |
 | Compras/doações materiais, anexos e detalhes dos insumos       | [Insumos e comprovantes](funcionalidades/insumos-e-comprovantes.md)   |
 | Entradas/saídas manuais e seus comprovantes                    | [Movimentações](funcionalidades/movimentacoes.md)                     |
+| Prévia e exportação Excel de pedidos (eventos e produtos)      | [Planilhas](funcionalidades/planilhas.md)                             |
 | Resumo financeiro e painéis iniciais                           | [Home](funcionalidades/home.md)                                       |
 | Retirada, acesso temporário, gerenciamento e API de consulta   | [Cantina e comandas](funcionalidades/cantina-e-comandas.md)           |
 | Socket, sincronização, hibernação e publicação durável         | [Transporte da Cantina](funcionalidades/cantina-websocket.md)         |

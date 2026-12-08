@@ -1,4 +1,5 @@
 import { DeliveryLoading } from "@/presentation/deliveries/components/delivery-loading";
+import { SheetsLoading } from "@/presentation/sheets/components/sheets-loading";
 import { OrderListLoading } from "@/presentation/events/components/order-list-loading";
 import { ProductsLoading } from "@/presentation/products/components/products-loading";
 import commandStyles from "@/presentation/canteen/components/command-board.module.css";
@@ -72,6 +73,11 @@ const areas = {
     icon: "movements",
     description: "Entradas e saídas dos caixas",
   },
+  planilhas: {
+    title: "Planilhas",
+    icon: "sheet",
+    description: "Confira e baixe planilhas de pedidos por evento ou produto.",
+  },
   eventos: {
     title: "Eventos",
     icon: "calendar",
@@ -120,6 +126,7 @@ export function loadingAreaForPath(pathname: string): LoadingArea {
   }
   if (segments[0] === "donations") return "doacoes";
   if (segments[0] === "movements") return "movimentacoes";
+  if (segments[0] === "sheets") return "planilhas";
   return "home";
 }
 
@@ -144,7 +151,8 @@ function LoadingActions({ area }: { area: LoadingArea }) {
     area === "home" ||
     area === "comandas" ||
     area === "comandasTemporarias" ||
-    area === "apiDocs"
+    area === "apiDocs" ||
+    area === "planilhas"
   )
     return null;
   if (area === "caixa" || area === "evento")
@@ -210,6 +218,7 @@ export function RouteLoading({ area }: { area: LoadingArea }) {
       </main>
     );
   if (area === "apiDocs") return <ApiDocumentationLoading />;
+  if (area === "planilhas") return <SheetsLoading />;
   const { title, icon, description } = areas[area];
   const detail = area === "caixa" || area === "evento";
   const nested = detail || area === "pedidos" || area === "insumos";

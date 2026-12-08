@@ -4,7 +4,7 @@ Leia para mudanças no backend/organização. [Mapa](../README.md). Regras espec
 
 ## Stack e organização
 
-Next.js/React/TypeScript no Cloudflare Workers via OpenNext; D1/Drizzle e R2 privado. Server Components consultam use cases; Server Actions gravam sem HTTP interno para a própria aplicação. Exceção aprovada: API de consulta das comandas, com Route Handlers finos e os mesmos use cases. Sem migração REST das gravações, container ou services/controllers/DTOs obrigatórios.
+Next.js/React/TypeScript no Cloudflare Workers via OpenNext; D1/Drizzle e R2 privado. Server Components consultam use cases; Server Actions gravam sem HTTP interno para a própria aplicação. Exceções aprovadas, sempre com Route Handlers finos que reutilizam use cases, sessão e autorização do servidor: API de consulta das comandas e downloads de arquivos (comprovantes de pedidos e exportações de planilhas). Sem migração REST das gravações, container ou services/controllers/DTOs obrigatórios.
 
 | Pasta          | Responsabilidade                                                                                 |
 | -------------- | ------------------------------------------------------------------------------------------------ |
@@ -29,6 +29,7 @@ Next.js/React/TypeScript no Cloudflare Workers via OpenNext; D1/Drizzle e R2 pri
 
 - Gravação: formulário → useServerAction → Action → use case → contrato → adaptador → D1/R2. Sucesso fecha formulário/toast e revalida/redireciona pelo padrão da área.
 - Consulta: Server Component/Route Handler → use case → validação/autorização → repository. Interface nunca importa banco/segredos/composição para o navegador; server-only protege as fronteiras necessárias.
+- Download: Route Handler GET → sessão → use case → validação/autorização → repository; responde arquivo com `Content-Disposition`, `Cache-Control: private, no-store` e `X-Content-Type-Options: nosniff`; falhas passam por executeOperation e mapHttpError. Não grava dados nem duplica regras da área.
 - Falha: executeOperation → handleFailure → tradução da apresentação/logger. Ver [validação e erros](validacao-e-erros.md).
 - AppShell vive no layout autenticado e persiste na navegação. Layout não substitui autorização nas páginas/operações. Login fica fora desse grupo.
 - Caminhos próprios de páginas/APIs são em inglês; textos da UI continuam em português. Caminhos antigos usam redirecionamento compatível quando aprovado; endpoints externos não são renomeados.

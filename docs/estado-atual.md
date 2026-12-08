@@ -1,17 +1,21 @@
-# Estado atual — 07/12/2026
+# Estado atual — 08/12/2026
 
 Retomada curta. Use o [mapa de leitura](README.md) e os contratos das áreas.
 
 ## Entrega local
 
-- Branch `fix/order-form-pickup-status`, criada a partir de `origin/main` (`c9682be`, versão `0.6.37`). Versão `0.6.38` preparada em `package.json` e nas duas entradas de `package-lock.json` (`validatePackageVersion` aprovado).
-- Inclusão do seletor **Retirada** (`A retirar` / `Retirado`) no modal de criação e edição de pedidos para eventos sem entrega (`!deliveryEnabled`), acionando a confirmação de falta de estoque (`OrderStockShortageModal` / `prepareOrderStock`) ao salvar como retirado:
-  - [save-order.input.ts](../src/server/events/inputs/save-order.input.ts) e [event-rules.ts](../src/server/events/models/event-rules.ts): aceitam `fulfilled` opcional mesmo sem `fulfillmentMode` quando `!deliveryEnabled`, aplicando `withdrawals` (padrão/recorrente) ou `collected` (cantina) e preservando `ORDER_BELOW_WITHDRAWN` e `EVENT_DELIVERY_DISABLED` para campos de entrega.
-  - [order-form-modal.tsx](../src/presentation/events/components/order-form-modal.tsx): exibe o campo **Retirada** na etapa de pagamento quando `!event.deliveryEnabled` e preserva retiradas parciais existentes se o campo não for alterado na edição.
-  - [event-stock.test.ts](../tests/integration/event-stock.test.ts): novo teste cobrindo criação de pedido já retirado em evento sem entrega com confirmação de falta no estoque.
+- Branch `feat/sheets-area`, criada a partir de `origin/main` (`db28908`, versão `0.6.38`). Versão `0.6.39` preparada em `package.json` e nas duas entradas de `package-lock.json` (`validatePackageVersion` aprovado).
+- Nova área **Planilhas** (`/sheets`) exclusiva para **admin** e **financeiro** (no escopo de seus caixas; operador recusado no menu e no servidor):
+  - [estrutura-e-camadas.md](arquitetura/estrutura-e-camadas.md): exceção aprovada para Route Handlers GET de download (comprovantes de pedidos e exportação de planilhas).
+  - [planilhas.md](funcionalidades/planilhas.md) e [README.md](README.md): documentação da área registrada no mapa.
+  - `src/server/sheets/`: validação (`order-sheet.input.ts`), regras de período/colunas (`order-sheet-rules.ts`), repositório Drizzle/D1 (`d1-order-sheet.repository.ts`), use cases (`ListSheetSourcesUseCase`, `GetOrderSheetUseCase`) e `composition.ts`.
+  - `src/presentation/sheets/` e `src/app/(authenticated)/sheets/`: prévia em tabela responsiva (coluna `Nome` fixa, ordenação por coluna e clique no pedido levando para Produtos/Eventos), barra retrátil de filtros (origem, pagamento, retirada/entrega, período com datas livres e limpar filtros) e download Excel `.xlsx` em `/sheets/export` usando `write-excel-file/universal-single-thread` (abas `Pedidos` e `Resumo`).
+  - [navigation.tsx](../src/components/layout/navigation.tsx), [icon.tsx](../src/components/ui/icon.tsx), [route-loading.tsx](../src/components/layout/route-loading.tsx), [section-illustration.tsx](../src/components/ui/section-illustration.tsx) e [planilhas.svg](../public/illustrations/empty-states/planilhas.svg): item **Planilhas** no menu (oculto para operadores), ícones `sheet`/`download`, ilustração própria e skeleton da rota.
+  - [order-sheet.test.ts](../tests/unit/order-sheet.test.ts) e [sheets.test.ts](../tests/integration/sheets.test.ts): testes unitários e de integração em Miniflare descartável.
+- Pendência anterior a decidir: branch local `feat/antigravity-docs-and-release-skill` (`38edfa6`, 29/11/2026) tem um commit fora da `main` e está 18 commits atrás.
 
 ## Banco, código e produção
 
-- **Migrações D1:** nenhuma migração nova nesta branch (última aplicada na `main`: [0040_event_shared_stock.sql](../migrations/0040_event_shared_stock.sql)).
-- **Verificações locais (07/12/2026):** `validatePackageVersion` (`0.6.37 -> 0.6.38`), `npm run typecheck` e `npm test` (39 arquivos, 455 testes aprovados em Miniflare descartável). `npm run deploy -- --build-only` pendente (será validado no CI do PR).
-- **Produção:** última versão na `main`: `0.6.37` (`c9682be`). Branch `fix/order-form-pickup-status` (`0.6.38`) preparada localmente aguardando push, abertura e merge de PR.
+- **Migrações D1:** nenhuma migração nova (última na `main`: [0040_event_shared_stock.sql](../migrations/0040_event_shared_stock.sql)).
+- **Verificações locais (08/12/2026):** `validatePackageVersion` (`0.6.38 -> 0.6.39`), `npm run typecheck`, `npm test` (40 arquivos / 461 testes aprovados na rodada completa; teste corrigido de `sheets.test.ts` + `order-sheet.test.ts` aprovados em seguida: 2 arquivos / 7 testes em Miniflare descartável). `npm run deploy -- --build-only` pendente (validado no CI do PR).
+- **Produção:** última versão na `main`: `0.6.38` (`db28908`). Branch `feat/sheets-area` (`0.6.39`) preparada localmente aguardando commit, push, abertura e merge de PR.

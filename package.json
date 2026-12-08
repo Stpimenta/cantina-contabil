@@ -1,6 +1,6 @@
 {
   "name": "cantina-contabil",
-  "version": "0.6.38",
+  "version": "0.6.39",
   "private": true,
   "scripts": {
     "dev": "node scripts/dev.mjs",
@@ -27,6 +27,7 @@
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "server-only": "0.0.1",
+    "write-excel-file": "^4.1.9",
     "zod": "4.6.7",
     "zod-openapi": "6.0.2"
   },
