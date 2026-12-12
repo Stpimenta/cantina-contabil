@@ -16,6 +16,7 @@ import { PageHeader } from "@/components/layout/page-header";
 import { useRouter } from "next/navigation";
 import type { Event } from "@/server/events/models/event.model";
 import type { EventOrder } from "@/server/events/models/event-order.model";
+import type { OrderStatus } from "@/server/events/inputs/event-query.input";
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
 import { useToast } from "@/components/ui/toast-provider";
@@ -24,10 +25,12 @@ import { OrderFormModal } from "./order-form-modal";
 export function OrderList({
   event,
   orders,
+  status = "all",
   search,
 }: {
   event: Event;
   orders: EventOrder[];
+  status?: OrderStatus;
   search?: ReactNode;
 }) {
   const recurring = event.kind === "product_category";
@@ -80,8 +83,21 @@ export function OrderList({
             <p className={styles.customerName}>{order.customerName}</p>
             <div className={`stack-small ${styles.content}`}>
               <p className="muted record-meta">
-                {order.paid ? "Pago" : "Pendente"} ·{" "}
-                {formatCurrency(order.totalCents)}
+                {!order.paid
+                  ? "Pendente"
+                  : status === "cash"
+                    ? "Pago (Dinheiro)"
+                    : status === "pix"
+                      ? "Pago (Pix)"
+                      : "Pago"}{" "}
+                ·{" "}
+                {formatCurrency(
+                  status === "cash"
+                    ? order.cashCents
+                    : status === "pix"
+                      ? order.pixCents
+                      : order.totalCents,
+                )}
               </p>
               <p className={`record-meta ${styles.itemsSummary}`}>
                 {order.items

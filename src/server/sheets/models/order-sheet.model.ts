@@ -21,6 +21,8 @@ export interface SheetSourceAccess extends SheetSource {
 export interface SheetOrder {
   customerName: string;
   totalCents: number;
+  cashCents: number;
+  pixCents: number;
   paid: boolean;
   completed: boolean;
   createdAt: string;

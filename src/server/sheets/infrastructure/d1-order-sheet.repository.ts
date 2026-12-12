@@ -118,6 +118,8 @@ export class D1OrderSheetRepository implements OrderSheetRepository {
       .select({
         customerName: eventOrders.customerName,
         totalCents: eventOrders.totalCents,
+        cashCents: sql<number>`coalesce(json_extract(${eventOrders.payloadJson}, '$.cashCents'), 0)`,
+        pixCents: sql<number>`coalesce(json_extract(${eventOrders.payloadJson}, '$.pixCents'), 0)`,
         paid: eventOrders.paid,
         completed: completedExpr,
         createdAt: eventOrders.createdAt,
@@ -129,7 +131,19 @@ export class D1OrderSheetRepository implements OrderSheetRepository {
         and(
           eq(eventOrders.eventId, source.id),
           isNull(eventOrders.deletedAt),
-          status === "all" ? undefined : eq(eventOrders.paid, status === "paid"),
+          status === "all"
+            ? undefined
+            : status === "cash"
+              ? and(
+                  eq(eventOrders.paid, true),
+                  sql`coalesce(json_extract(${eventOrders.payloadJson}, '$.cashCents'), 0) > 0`,
+                )
+              : status === "pix"
+                ? and(
+                    eq(eventOrders.paid, true),
+                    sql`coalesce(json_extract(${eventOrders.payloadJson}, '$.pixCents'), 0) > 0`,
+                  )
+                : eq(eventOrders.paid, status === "paid"),
           fulfillment === "all"
             ? undefined
             : sql`(${completedExpr}) = ${fulfillment === "completed" ? 1 : 0}`,
@@ -153,7 +167,11 @@ export class D1OrderSheetRepository implements OrderSheetRepository {
       )
       .all();
     return rows.map(({ items, completed, ...row }) => {
-      if (!Number.isSafeInteger(row.totalCents))
+      if (
+        !Number.isSafeInteger(row.totalCents) ||
+        !Number.isSafeInteger(row.cashCents) ||
+        !Number.isSafeInteger(row.pixCents)
+      )
         throw new Error("Valor fora da precisão segura");
       return {
         ...row,

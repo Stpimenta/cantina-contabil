@@ -10,7 +10,13 @@ export const sheetStatusOptions: { value: OrderStatus; label: string }[] = [
   { value: "all", label: "Todos" },
   { value: "paid", label: "Pagos" },
   { value: "pending", label: "Pendentes" },
+  { value: "cash", label: "Dinheiro" },
+  { value: "pix", label: "Pix" },
 ];
+
+export const sheetStatusLabel = (status: OrderStatus) =>
+  sheetStatusOptions.find((option) => option.value === status)?.label ??
+  "Todos";
 
 export function sheetFulfillmentOptions(
   deliveryEnabled: boolean,
@@ -60,4 +66,9 @@ export const sheetFulfillmentValueLabel = (
       ? "Retirado"
       : "Não retirado";
 
-export const sheetPaidLabel = (paid: boolean) => (paid ? "Pago" : "Pendente");
+export const sheetPaidLabel = (paid: boolean, status: OrderStatus = "all") => {
+  if (!paid) return "Pendente";
+  if (status === "cash") return "Pago (Dinheiro)";
+  if (status === "pix") return "Pago (Pix)";
+  return "Pago";
+};

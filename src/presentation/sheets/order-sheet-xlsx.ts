@@ -9,6 +9,7 @@ import {
   sheetFulfillmentOptions,
   sheetFulfillmentValueLabel,
   sheetPaidLabel,
+  sheetStatusLabel,
 } from "./sheet-labels";
 
 const CURRENCY_FORMAT = '"R$ "#,##0.00';
@@ -100,7 +101,7 @@ export async function orderSheetXlsx(sheet: OrderSheet): Promise<ArrayBuffer> {
       },
       {
         ...baseCell,
-        value: sheetPaidLabel(row.paid),
+        value: sheetPaidLabel(row.paid, sheet.status),
         type: String,
         fontWeight: "bold",
         textColor: row.paid ? COLORS.paid : COLORS.pending,
@@ -166,7 +167,7 @@ export async function orderSheetXlsx(sheet: OrderSheet): Promise<ArrayBuffer> {
       ),
     },
     { width: Math.max(dateHeader.length + 4, 15) },
-    { width: 14 },
+    { width: sheet.status === "cash" || sheet.status === "pix" ? 18 : 14 },
     { width: Math.max(fulfillmentHeader.length + 4, 18) },
     { width: 16 },
     ...sheet.products.map((product) => ({
@@ -182,12 +183,13 @@ export async function orderSheetXlsx(sheet: OrderSheet): Promise<ArrayBuffer> {
   const paidCount = sheet.rows.filter((row) => row.paid).length;
   const pendingCount = sheet.rows.length - paidCount;
 
-  const statusLabel =
-    sheet.status === "all"
-      ? "Todos"
-      : sheet.status === "paid"
-        ? "Pagos"
-        : "Pendentes";
+  const statusLabel = sheetStatusLabel(sheet.status);
+  const paidSummaryLabel =
+    sheet.status === "cash"
+      ? `Pedidos pagos em dinheiro (${paidCount})`
+      : sheet.status === "pix"
+        ? `Pedidos pagos em Pix (${paidCount})`
+        : `Pedidos pagos (${paidCount})`;
   const fulfillmentLabel =
     sheetFulfillmentOptions(sheet.source.deliveryEnabled).find(
       (option) => option.value === sheet.fulfillment,
@@ -223,7 +225,7 @@ export async function orderSheetXlsx(sheet: OrderSheet): Promise<ArrayBuffer> {
       { value: sheet.rows.length, type: Number, format: INTEGER_FORMAT, textColor: COLORS.text, align: "right" },
     ],
     [
-      { value: `Pedidos pagos (${paidCount})`, type: String, textColor: COLORS.paid },
+      { value: paidSummaryLabel, type: String, textColor: COLORS.paid },
       { value: paidCents / 100, type: Number, format: CURRENCY_FORMAT, fontWeight: "bold", textColor: COLORS.paid, align: "right" },
     ],
     [
@@ -312,9 +314,13 @@ export function orderSheetFileName(sheet: OrderSheet) {
       .replace(/[^a-z0-9]+/g, "-")
       .replace(/^-|-$/g, "")
       .slice(0, 60) || "pedidos";
-  const status = { all: "todos", paid: "pagos", pending: "pendentes" }[
-    sheet.status
-  ];
+  const status = {
+    all: "todos",
+    paid: "pagos",
+    pending: "pendentes",
+    cash: "dinheiro",
+    pix: "pix",
+  }[sheet.status];
   const fulfillment =
     sheet.fulfillment === "all"
       ? ""

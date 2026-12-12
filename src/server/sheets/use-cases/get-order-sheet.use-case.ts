@@ -52,7 +52,7 @@ export class GetOrderSheetUseCase {
       period: query.period,
       from: range?.from ?? "",
       to: range?.to ?? "",
-      ...buildOrderSheetRows(source, orders),
+      ...buildOrderSheetRows(source, orders, query.status),
     };
   }
 }

@@ -1,4 +1,5 @@
 import { dateInSaoPaulo } from "@/shared/formatting/date-time";
+import type { OrderStatus } from "@/server/events/inputs/event-query.input";
 import type { SheetPeriod } from "../inputs/order-sheet.input";
 import type {
   OrderSheetRow,
@@ -41,6 +42,7 @@ export function saoPauloDayBounds(range: { from: string; to: string }) {
 export function buildOrderSheetRows(
   source: SheetSourceAccess,
   orders: SheetOrder[],
+  status: OrderStatus = "all",
 ) {
   const products = source.products.map(({ id, name }) => ({ id, name }));
   const index = new Map(products.map((product, i) => [product.id, i]));
@@ -59,14 +61,20 @@ export function buildOrderSheetRows(
       quantities[position] += item.quantity;
       totalQuantities[position] += item.quantity;
     }
-    totalCents += order.totalCents;
+    const amountCents =
+      status === "cash"
+        ? order.cashCents
+        : status === "pix"
+          ? order.pixCents
+          : order.totalCents;
+    totalCents += amountCents;
     return {
       customerName: order.customerName,
       date:
         source.kind === "product_category"
           ? order.pickupOn
           : dateInSaoPaulo(order.createdAt),
-      totalCents: order.totalCents,
+      totalCents: amountCents,
       paid: order.paid,
       completed: order.completed,
       quantities,

@@ -93,6 +93,7 @@ export default async function OrdersPage({
           <OrderList
             event={result.value.event}
             orders={result.value.orders.items}
+            status={status}
             search={
               <SearchForm
                 key="order-search"

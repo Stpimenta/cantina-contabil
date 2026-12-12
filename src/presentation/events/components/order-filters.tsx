@@ -162,8 +162,10 @@ function OrderFiltersModal({
           onValueChange={(value) => setSelected(value as OrderStatus)}
           options={[
             { value: "all", label: "Todos" },
-            { value: "pending", label: "Pendentes" },
             { value: "paid", label: "Pagos" },
+            { value: "pending", label: "Pendentes" },
+            { value: "cash", label: "Dinheiro" },
+            { value: "pix", label: "Pix" },
           ]}
         />
         <SelectField

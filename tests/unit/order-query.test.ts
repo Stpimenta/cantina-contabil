@@ -44,6 +44,22 @@ describe("filtros de pedidos", () => {
       if (result.ok) expect(result.value.period).toBe("all");
     },
   );
+  it.each(["all", "pending", "paid", "cash", "pix"])(
+    "aceita filtro de pagamento %s",
+    (status) => {
+      const result = validateOrderQuery({ status });
+      expect(result.ok).toBe(true);
+      if (result.ok) expect(result.value.status).toBe(status);
+    },
+  );
+  it.each([undefined, "card", true])(
+    "normaliza filtro de pagamento inválido %s para Todos",
+    (status) => {
+      const result = validateOrderQuery({ status });
+      expect(result.ok).toBe(true);
+      if (result.ok) expect(result.value.status).toBe("all");
+    },
+  );
   it.each([undefined, "outro", true, "delivered"])(
     "normaliza filtro de transporte desconhecido %s para Todos",
     (fulfillment) => {

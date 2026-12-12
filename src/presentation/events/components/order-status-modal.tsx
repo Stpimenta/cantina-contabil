@@ -169,12 +169,25 @@ export function OrderStatusModal({
               </li>
             ))}
           </ul>
-          <p>
-            Valor do pedido:{" "}
-            <span className="balance-value">
-              {formatCurrency(order.totalCents)}
-            </span>
-          </p>
+          <div className="stack-small">
+            <p>
+              Valor do pedido:{" "}
+              <span className="balance-value">
+                {formatCurrency(order.totalCents)}
+              </span>
+            </p>
+            {order.paid && (order.cashCents > 0 || order.pixCents > 0) && (
+              <p className="muted record-meta">
+                {[
+                  order.cashCents > 0 &&
+                    `Dinheiro: ${formatCurrency(order.cashCents)}`,
+                  order.pixCents > 0 && `Pix: ${formatCurrency(order.pixCents)}`,
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </p>
+            )}
+          </div>
           <SelectField
             id={`${id}-paid`}
             label="Pagamento"

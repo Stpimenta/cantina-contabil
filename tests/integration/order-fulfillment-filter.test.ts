@@ -164,4 +164,82 @@ describe("filtro de entregas e retiradas não concluídas", () => {
       ).total,
     ).toBe(0);
   });
+  it("filtra pedidos por dinheiro e Pix incluindo fracionados com parcelas preservadas", async () => {
+    const { event, box } = await setup(false);
+    const productId = event.products[0].id;
+    const create = new CreateOrderUseCase(h.events);
+    await create.execute(h.actor, event.id, {
+      ...orderInput(productId, "Ana Dinheiro", true),
+      total: "20",
+      cash: "20",
+      pix: "0",
+    });
+    await create.execute(h.actor, event.id, {
+      ...orderInput(productId, "Bruno Pix", true),
+      total: "20",
+      cash: "0",
+      pix: "20",
+    });
+    await create.execute(h.actor, event.id, {
+      ...orderInput(productId, "Carla Fracionado", true),
+      total: "50",
+      cash: "15",
+      pix: "35",
+    });
+    await create.execute(h.actor, event.id, {
+      ...orderInput(productId, "Diego Gratuito", true),
+      total: "0",
+      cash: "0",
+      pix: "0",
+    });
+    await create.execute(h.actor, event.id, {
+      ...orderInput(productId, "Eva Pendente", false),
+      total: "20",
+      cash: "0",
+      pix: "0",
+    });
+
+    const balances = await h.boxes.find(box.id);
+    const list = new ListOrdersUseCase(h.events);
+
+    const cash = await list.execute(h.actor, event.id, { status: "cash" });
+    expect(cash.total).toBe(2);
+    expect(
+      cash.items.map((o) => ({
+        name: o.customerName,
+        totalCents: o.totalCents,
+        cashCents: o.cashCents,
+        pixCents: o.pixCents,
+      })),
+    ).toEqual([
+      { name: "Ana Dinheiro", totalCents: 2000, cashCents: 2000, pixCents: 0 },
+      {
+        name: "Carla Fracionado",
+        totalCents: 5000,
+        cashCents: 1500,
+        pixCents: 3500,
+      },
+    ]);
+
+    const pix = await list.execute(h.actor, event.id, { status: "pix" });
+    expect(pix.total).toBe(2);
+    expect(
+      pix.items.map((o) => ({
+        name: o.customerName,
+        totalCents: o.totalCents,
+        cashCents: o.cashCents,
+        pixCents: o.pixCents,
+      })),
+    ).toEqual([
+      { name: "Bruno Pix", totalCents: 2000, cashCents: 0, pixCents: 2000 },
+      {
+        name: "Carla Fracionado",
+        totalCents: 5000,
+        cashCents: 1500,
+        pixCents: 3500,
+      },
+    ]);
+
+    expect(await h.boxes.find(box.id)).toEqual(balances);
+  });
 });

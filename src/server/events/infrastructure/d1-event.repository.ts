@@ -435,7 +435,19 @@ export class D1EventRepository implements EventRepository {
     const condition = and(
       eq(eventOrders.eventId, eventId),
       isNull(eventOrders.deletedAt),
-      status === "all" ? undefined : eq(eventOrders.paid, status === "paid"),
+      status === "all"
+        ? undefined
+        : status === "cash"
+          ? and(
+              eq(eventOrders.paid, true),
+              sql`coalesce(json_extract(${eventOrders.payloadJson}, '$.cashCents'), 0) > 0`,
+            )
+          : status === "pix"
+            ? and(
+                eq(eventOrders.paid, true),
+                sql`coalesce(json_extract(${eventOrders.payloadJson}, '$.pixCents'), 0) > 0`,
+              )
+            : eq(eventOrders.paid, status === "paid"),
       fulfillment !== "all"
         ? options?.withdrawals
           ? sql`EXISTS (SELECT 1 FROM json_each(${eventOrders.payloadJson}, '$.items') item WHERE coalesce((SELECT json_extract(w.value, '$.quantity') FROM json_each(${eventOrders.payloadJson}, '$.withdrawals') w WHERE json_extract(w.value, '$.productId') = json_extract(item.value, '$.id')), 0) < json_extract(item.value, '$.quantity')) = ${fulfillment === "pending" ? 1 : 0}`
