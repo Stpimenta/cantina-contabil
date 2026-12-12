@@ -18,6 +18,18 @@ export function DeliveryManager({ board }: { board: Board }) {
   const participants = board.drivers.filter((d) =>
     board.settings?.driverIds.includes(d.id),
   );
+  const activeRoute =
+    editingRoute && editingRoute !== "new"
+      ? board.routes.items.find((r) => r.id === editingRoute)
+      : undefined;
+  const routeDrivers =
+    activeRoute?.driverId &&
+    !participants.some((d) => d.id === activeRoute.driverId)
+      ? [
+          ...participants,
+          ...board.drivers.filter((d) => d.id === activeRoute.driverId),
+        ]
+      : participants;
   return (
     <div className="stack">
       <PageHeader
@@ -42,7 +54,6 @@ export function DeliveryManager({ board }: { board: Board }) {
                 mobileIcon={<Icon name="plus" />}
                 aria-label="Montar rota"
                 title="Montar rota"
-                disabled={!board.settings || !participants.length}
                 onClick={() => setEditingRoute("new")}
               >
                 Montar rota
@@ -107,8 +118,8 @@ export function DeliveryManager({ board }: { board: Board }) {
       {editingRoute && (
         <RouteForm
           eventId={board.eventId}
-          drivers={participants}
-          route={board.routes.items.find((r) => r.id === editingRoute)}
+          drivers={routeDrivers}
+          route={activeRoute}
           onClose={() => setEditingRoute(null)}
         />
       )}

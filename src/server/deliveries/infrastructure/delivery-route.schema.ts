@@ -6,9 +6,7 @@ export const deliveryRoutes = sqliteTable("delivery_routes", {
   eventId: text("event_id")
     .notNull()
     .references(() => events.id),
-  driverId: text("driver_id")
-    .notNull()
-    .references(() => deliveryDrivers.id),
+  driverId: text("driver_id").references(() => deliveryDrivers.id),
   name: text("name").notNull(),
   payloadJson: text("payload_json").notNull(),
   startedAt: text("started_at"),

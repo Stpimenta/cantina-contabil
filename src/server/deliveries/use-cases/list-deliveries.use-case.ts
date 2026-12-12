@@ -30,7 +30,10 @@ export class ListDeliveriesUseCase {
       settings,
       unassignedCount: await this.repo.unassignedCount(event.id),
       drivers: (await this.repo.drivers()).filter(
-        (d) => writable || settings?.driverIds.includes(d.id),
+        (d) =>
+          writable ||
+          settings?.driverIds.includes(d.id) ||
+          routes.some((r) => r.driverId === d.id),
       ),
       routes: { ...page, items: routes },
       accesses: writable ? await this.repo.accesses(event.id) : [],

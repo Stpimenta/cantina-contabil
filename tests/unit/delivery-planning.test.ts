@@ -81,14 +81,28 @@ describe("planejamento simples de entregas", () => {
       requestId: id,
       version: 0,
       name: "",
-      driverId: "",
-      orderIds: [],
+      driverId: "invalido",
+      orderIds: [id, id],
     });
     expect(route.ok).toBe(false);
     if (!route.ok) {
       expect(route.error.issues?.name).toBe("INVALID_ROUTE_NAME");
       expect(route.error.issues?.driverId).toBe("INVALID_DELIVERY_DRIVER");
       expect(route.error.issues?.orderIds).toBe("INVALID_DELIVERY_ORDERS");
+    }
+
+    const emptyRoute = validateRoute({
+      id,
+      requestId: id,
+      version: 0,
+      name: "Rota inicial",
+      driverId: "",
+      orderIds: [],
+    });
+    expect(emptyRoute.ok).toBe(true);
+    if (emptyRoute.ok) {
+      expect(emptyRoute.value.driverId).toBeNull();
+      expect(emptyRoute.value.orderIds).toEqual([]);
     }
 
     const move = validateMove({

@@ -141,12 +141,13 @@ export function RouteForm({
     }, 350);
     return () => clearTimeout(timer);
   }, [searchText, request.q]);
+  const hasFulfilled = Boolean(route?.orders.some((o) => o.fulfilled));
   const input = {
     requestId,
     id: routeId,
     version: route?.version ?? 0,
     name,
-    driverId,
+    driverId: driverId || null,
     orderIds: orders.map((o) => o.id),
   };
   function move(index: number, offset: number) {
@@ -262,7 +263,7 @@ export function RouteForm({
       successMessage={route ? "Rota atualizada." : "Rota criada."}
       dirty={
         name !== (route?.name ?? "") ||
-        driverId !== (route?.driverId ?? "") ||
+        (driverId || null) !== (route?.driverId ?? null) ||
         JSON.stringify(input.orderIds) !== JSON.stringify(route?.orderIds ?? [])
       }
       input={input}
@@ -290,18 +291,32 @@ export function RouteForm({
               error={fields?.name}
               onChange={(e) => setName(e.target.value)}
             />
-            <SelectField
-              id={`${id}-driver`}
-              label="Entregador"
-              value={driverId}
-              disabled={pending}
-              error={fields?.driverId}
-              onValueChange={setDriverId}
-              options={[
-                { value: "", label: "Selecione" },
-                ...drivers.map((d) => ({ value: d.id, label: d.name })),
-              ]}
-            />
+            <div className="stack-small">
+              <SelectField
+                id={`${id}-driver`}
+                label="Entregador (opcional)"
+                value={driverId}
+                disabled={pending || hasFulfilled}
+                error={fields?.driverId}
+                onValueChange={setDriverId}
+                options={[
+                  { value: "", label: "Sem entregador" },
+                  ...drivers.map((d) => ({ value: d.id, label: d.name })),
+                ]}
+              />
+              {hasFulfilled ? (
+                <p className="muted record-meta">
+                  Não é possível alterar o entregador após registrar entregas
+                  nesta rota.
+                </p>
+              ) : (
+                !drivers.length && (
+                  <p className="muted record-meta">
+                    Adicione entregadores em Equipe para atribuir depois.
+                  </p>
+                )
+              )}
+            </div>
           </div>
           <section
             className={styles.routeSection}
