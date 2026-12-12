@@ -50,7 +50,7 @@ export class MoveDeliveryUseCase {
     const source = {
       ...from,
       orderIds: ids,
-      cancelled: !ids.length,
+      cancelled: false,
       ...operationMetadata(session, data.requestId, fingerprint, from.version),
     };
     const destination = {

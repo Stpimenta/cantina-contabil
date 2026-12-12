@@ -498,9 +498,10 @@ function DriverRouteSection({
           </span>
         </p>
       </header>
-      <ol
-        className={`${styles.routeStopList}${draggingId ? ` ${styles.routeStopListDragging}` : ""}`}
-      >
+      {orders.length > 0 ? (
+        <ol
+          className={`${styles.routeStopList}${draggingId ? ` ${styles.routeStopListDragging}` : ""}`}
+        >
         {orders.map((o, index) => {
           const dragging = draggingId === o.id;
           return (
@@ -516,7 +517,12 @@ function DriverRouteSection({
             </li>
           );
         })}
-      </ol>
+        </ol>
+      ) : (
+        <p className="muted record-meta">
+          Nenhum pedido adicionado a esta rota ainda.
+        </p>
+      )}
       {draggingId &&
         (() => {
           const index = orders.findIndex((item) => item.id === draggingId);

@@ -193,7 +193,7 @@ export class D1DeliveryRepository implements DeliveryRepository {
       .where(condition)
       .orderBy(
         asc(
-          sql`CASE WHEN json_extract(delivery_routes.payload_json,'$.finalizedAt') IS NOT NULL THEN 3 WHEN NOT EXISTS(SELECT 1 FROM delivery_stops s JOIN event_orders o ON o.id=s.order_id WHERE s.route_id=delivery_routes.id AND coalesce(json_extract(o.payload_json,'$.fulfilled'),0)=0) THEN 2 WHEN delivery_routes.started_at IS NOT NULL THEN 0 ELSE 1 END`,
+          sql`CASE WHEN json_extract(delivery_routes.payload_json,'$.finalizedAt') IS NOT NULL THEN 3 WHEN EXISTS(SELECT 1 FROM delivery_stops s WHERE s.route_id=delivery_routes.id) AND NOT EXISTS(SELECT 1 FROM delivery_stops s JOIN event_orders o ON o.id=s.order_id WHERE s.route_id=delivery_routes.id AND coalesce(json_extract(o.payload_json,'$.fulfilled'),0)=0) THEN 2 WHEN delivery_routes.started_at IS NOT NULL THEN 0 ELSE 1 END`,
         ),
         desc(routes.updatedAt),
         asc(routes.id),

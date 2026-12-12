@@ -114,7 +114,7 @@ const messages: Record<BusinessCode, string> = {
 const issueMessages: Record<ValidationIssue, string> = {
   INVALID_DELIVERY_DRIVERS:
     "Selecione os entregadores participantes do evento.",
-  INVALID_DELIVERY_ORDERS: "Selecione ao menos um pedido, sem repetir pedidos.",
+  INVALID_DELIVERY_ORDERS: "Confira os pedidos selecionados, sem repetir pedidos.",
   INVALID_DRIVER_NAME: "Informe o nome do entregador, com até 100 caracteres.",
   INVALID_ROUTE_NAME: "Informe o nome da rota, com até 100 caracteres.",
   INVALID_DELIVERY_DRIVER: "Selecione um entregador participante do evento.",

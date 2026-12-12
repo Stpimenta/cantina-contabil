@@ -38,8 +38,11 @@ export class SaveRouteUseCase {
       (current?.version ?? 0) !== data.version
     )
       return deliveryChanged();
-    const settings = await this.repo.settings(event.id);
-    if (!settings?.driverIds.includes(data.driverId)) return deliveryChanged();
+    if (data.driverId) {
+      const settings = await this.repo.settings(event.id);
+      if (!settings?.driverIds.includes(data.driverId))
+        return deliveryChanged();
+    }
     const selectedOrders: EventOrder[] = [];
     for (const id of data.orderIds) {
       const order = await this.events.findOrder(id);
@@ -54,7 +57,11 @@ export class SaveRouteUseCase {
     }
     if (current) {
       const orders = await this.repo.orders(event.id, current.id);
-      if (orders.some((o) => o.fulfilled && !data.orderIds.includes(o.id)))
+      const hasFulfilled = orders.some((o) => o.fulfilled);
+      if (
+        (hasFulfilled && current.driverId !== data.driverId) ||
+        orders.some((o) => o.fulfilled && !data.orderIds.includes(o.id))
+      )
         return deliveryChanged();
     }
     const requested = new Map<string, bigint>();

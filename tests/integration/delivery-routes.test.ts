@@ -78,7 +78,7 @@ async function setup() {
     );
   const save = new SaveRouteUseCase(repo, h.events),
     auth = new ResolveDeliveryAccessUseCase(repo, h.events, credentialCodec);
-  const route = (orderIds: string[], driverId = driver.id) =>
+  const route = (orderIds: string[], driverId: string | null = driver.id) =>
     save.execute(h.actor, event.id, {
       id: uuid(),
       requestId: uuid(),
@@ -466,6 +466,207 @@ describe("rotas de entrega", () => {
         orderIds: [s.orders[1]!.id, s.orders[0]!.id, s.orders[2]!.id],
       }),
     ).rejects.toMatchObject({ details: { code: "DELIVERY_CHANGED" } });
+  });
+  it("cria rota vazia e sem entregador sem equipe, mantém origem vazia ao mover último pedido e trava entregador após entrega concluída", async () => {
+    const box = await h.box(),
+      event = await new CreateEventUseCase(h.events, h.boxes).execute(h.actor, {
+        ...eventInput(box.id),
+        deliveryEnabled: true,
+      });
+    await replenishEvent(h, event);
+    const repo = new D1DeliveryRepository(h.db),
+      save = new SaveRouteUseCase(repo, h.events),
+      move = new MoveDeliveryUseCase(repo, h.events),
+      finalize = new FinalizeRouteUseCase(repo, h.events),
+      auth = new ResolveDeliveryAccessUseCase(repo, h.events, credentialCodec),
+      deliver = new DeliverOrderUseCase(repo, h.events, auth),
+      listDriver = new ListDriverDeliveriesUseCase(repo, h.events, auth);
+
+    const order = await new CreateOrderUseCase(h.events).execute(
+      h.actor,
+      event.id,
+      {
+        requestId: uuid(),
+        catalogVersion: event.version,
+        customerName: "Cliente flexível",
+        note: "",
+        items: [{ productId: event.products[0]!.id, quantity: 1 }],
+        total: "10",
+        paid: false,
+        cash: "0",
+        pix: "0",
+        fulfillmentMode: "delivery",
+        address: origin,
+        contactPhone: "",
+      },
+    );
+
+    const draft = await save.execute(h.actor, event.id, {
+      id: uuid(),
+      requestId: uuid(),
+      version: 0,
+      name: "Rota sem equipe",
+      driverId: null,
+      orderIds: [],
+    });
+    expect(draft.driverId).toBeNull();
+    expect(draft.orderIds).toEqual([]);
+
+    await expect(
+      finalize.execute(h.actor, event.id, draft.id, {
+        requestId: uuid(),
+        version: draft.version,
+      }),
+    ).rejects.toMatchObject({ details: { code: "DELIVERY_CHANGED" } });
+
+    const withOrder = await save.execute(h.actor, event.id, {
+      ...draft,
+      requestId: uuid(),
+      orderIds: [order.id],
+    });
+    const destination = await save.execute(h.actor, event.id, {
+      id: uuid(),
+      requestId: uuid(),
+      version: 0,
+      name: "Rota destino vazia",
+      driverId: null,
+      orderIds: [],
+    });
+
+    await move.execute(h.actor, event.id, {
+      requestId: uuid(),
+      fromId: withOrder.id,
+      fromVersion: withOrder.version,
+      toId: destination.id,
+      toVersion: destination.version,
+      orderId: order.id,
+    });
+    const emptiedSource = (await repo.route(withOrder.id))!;
+    expect(emptiedSource.cancelled).toBe(false);
+    expect(emptiedSource.orderIds).toEqual([]);
+
+    const driverA = await new SaveDriverUseCase(repo, h.events).execute(
+      h.actor,
+      event.id,
+      {
+        id: uuid(),
+        requestId: uuid(),
+        version: 0,
+        name: "Entregador A",
+        phone: "",
+      },
+    );
+    const driverB = await new SaveDriverUseCase(repo, h.events).execute(
+      h.actor,
+      event.id,
+      {
+        id: uuid(),
+        requestId: uuid(),
+        version: 0,
+        name: "Entregador B",
+        phone: "",
+      },
+    );
+    await new SaveDeliverySettingsUseCase(repo, h.events).execute(
+      h.actor,
+      event.id,
+      {
+        requestId: uuid(),
+        version: 0,
+        origin,
+        driverIds: [driverA.id, driverB.id],
+      },
+    );
+
+    const issued = await new CreateDeliveryAccessUseCase(
+      repo,
+      h.events,
+      credentialCodec,
+    ).execute(h.actor, event.id, {
+      requestId: uuid(),
+      driverId: driverA.id,
+      name: driverA.name,
+      expiresAt: Math.floor(Date.now() / 1000) + 7200,
+    });
+    const activated = await new ActivateAccessUseCase(
+      repo,
+      credentialCodec,
+    ).execute(issued.secret);
+    expect(
+      (await listDriver.execute(activated.credential, event.id, {})).routes
+        .total,
+    ).toBe(0);
+
+    const currentDestination = (await repo.route(destination.id))!;
+    const assigned = await save.execute(h.actor, event.id, {
+      ...currentDestination,
+      requestId: uuid(),
+      driverId: driverA.id,
+    });
+    const unassigned = await save.execute(h.actor, event.id, {
+      ...assigned,
+      requestId: uuid(),
+      driverId: null,
+    });
+    expect(unassigned.driverId).toBeNull();
+
+    const reassigned = await save.execute(h.actor, event.id, {
+      ...unassigned,
+      requestId: uuid(),
+      driverId: driverA.id,
+    });
+    await deliver.execute(
+      { kind: "temporary", credential: activated.credential },
+      event.id,
+      order.id,
+      {
+        requestId: uuid(),
+        routeId: reassigned.id,
+        version: order.version,
+        fulfilled: true,
+      },
+    );
+
+    await expect(
+      save.execute(h.actor, event.id, {
+        ...reassigned,
+        requestId: uuid(),
+        driverId: driverB.id,
+      }),
+    ).rejects.toMatchObject({ details: { code: "DELIVERY_CHANGED" } });
+    await expect(
+      save.execute(h.actor, event.id, {
+        ...reassigned,
+        requestId: uuid(),
+        driverId: null,
+      }),
+    ).rejects.toMatchObject({ details: { code: "DELIVERY_CHANGED" } });
+
+    const renamed = await save.execute(h.actor, event.id, {
+      ...reassigned,
+      requestId: uuid(),
+      name: "Rota com entrega confirmada",
+    });
+    expect(renamed.driverId).toBe(driverA.id);
+
+    const deliveredOrder = (await h.events.findOrder(order.id))!;
+    await deliver.execute(
+      { kind: "temporary", credential: activated.credential },
+      event.id,
+      order.id,
+      {
+        requestId: uuid(),
+        routeId: renamed.id,
+        version: deliveredOrder.version,
+        fulfilled: false,
+      },
+    );
+    const swappedAfterUndo = await save.execute(h.actor, event.id, {
+      ...renamed,
+      requestId: uuid(),
+      driverId: driverB.id,
+    });
+    expect(swappedAfterUndo.driverId).toBe(driverB.id);
   });
   it("finaliza rota somente com todas as entregas concluídas e bloqueia alterações posteriores", async () => {
     const s = await setup(),

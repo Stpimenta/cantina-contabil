@@ -22,10 +22,12 @@ export const routeSchema = z.object({
   ...meta,
   id: z.uuid(),
   name: z.string().trim().min(1).max(100),
-  driverId: z.uuid(),
+  driverId: z
+    .union([z.uuid(), z.literal(""), z.null()])
+    .optional()
+    .transform((value) => (value ? value : null)),
   orderIds: z
     .array(z.uuid())
-    .min(1)
     .refine((a) => new Set(a).size === a.length),
   stockConfirmation: z
     .array(

@@ -136,9 +136,9 @@ export function DeliveryRouteList({
                     route.orders.length,
                     route.finalizedAt,
                   )}
-                  {!temporary && driverName && (
+                  {!temporary && (
                     <p className="muted record-meta">
-                      Entregador: {driverName}
+                      Entregador: {driverName ?? "Sem entregador"}
                     </p>
                   )}
                 </div>
@@ -224,13 +224,14 @@ export function DeliveryRouteList({
                 openedRoute.orders.length,
                 openedRoute.finalizedAt,
               )}
-              {!temporary && openedDriverName && (
+              {!temporary && (
                 <p className="muted record-meta">
-                  Entregador: {openedDriverName}
+                  Entregador: {openedDriverName ?? "Sem entregador"}
                 </p>
               )}
             </div>
-            <ol className={styles.modalStopList}>
+            {openedRoute.orders.length > 0 ? (
+              <ol className={styles.modalStopList}>
               {openedRoute.orders.map((o, index) => (
                 <li key={o.id} className={styles.modalStop}>
                   <div className={styles.modalStopHeader}>
@@ -336,7 +337,12 @@ export function DeliveryRouteList({
                   )}
                 </li>
               ))}
-            </ol>
+              </ol>
+            ) : (
+              <p className="muted record-meta">
+                Nenhum pedido adicionado a esta rota.
+              </p>
+            )}
           </div>
         </Modal>
       )}
