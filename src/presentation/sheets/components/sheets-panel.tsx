@@ -31,6 +31,7 @@ import {
   sheetPaidLabel,
   sheetPeriodOptions,
   sheetSourceLabel,
+  sheetStatusLabel,
   sheetStatusOptions,
 } from "../sheet-labels";
 import styles from "./sheets-panel.module.css";
@@ -213,8 +214,7 @@ export function SheetsPanel({
 
   const activeTags: string[] = [];
   if (sheet) {
-    if (sheet.status !== "all")
-      activeTags.push(sheet.status === "paid" ? "Pagos" : "Pendentes");
+    if (sheet.status !== "all") activeTags.push(sheetStatusLabel(sheet.status));
     if (sheet.fulfillment !== "all")
       activeTags.push(
         sheetFulfillmentOptions(sheet.source.deliveryEnabled).find(
@@ -592,7 +592,7 @@ export function SheetsPanel({
                           <span
                             className={`${styles.badge} ${row.paid ? styles.paid : styles.pending}`}
                           >
-                            {sheetPaidLabel(row.paid)}
+                            {sheetPaidLabel(row.paid, sheet.status)}
                           </span>
                         </td>
                         <td>

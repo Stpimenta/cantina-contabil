@@ -115,6 +115,8 @@ describe("planilha de pedidos — validação, períodos e CSV", () => {
         {
           customerName: "Ana",
           totalCents: 2550,
+          cashCents: 1050,
+          pixCents: 1500,
           paid: true,
           completed: true,
           createdAt: "2026-12-08T02:30:00.000Z", // 23:30 do dia 07/12 em São Paulo
@@ -127,6 +129,8 @@ describe("planilha de pedidos — validação, períodos e CSV", () => {
         {
           customerName: "Bruno",
           totalCents: 1000,
+          cashCents: 0,
+          pixCents: 0,
           paid: false,
           completed: false,
           createdAt: "2026-12-08T15:00:00.000Z",
@@ -150,6 +154,40 @@ describe("planilha de pedidos — validação, períodos e CSV", () => {
     });
     expect(built.totalCents).toBe(3550);
     expect(built.totalQuantities).toEqual([2, 3, 1]);
+  });
+
+  it("considera somente a parcela correspondente em pedidos fracionados ao filtrar por dinheiro ou Pix", () => {
+    const source = {
+      id: "e1",
+      kind: "event" as const,
+      name: "Festa",
+      occursOn: "2026-12-08",
+      deliveryEnabled: false,
+      canteenEnabled: false,
+      cashBoxId: "c1",
+      products: [{ id: "p1", name: "Marmita" }],
+    };
+    const mixedOrder = {
+      customerName: "Carla",
+      totalCents: 5000,
+      cashCents: 2000,
+      pixCents: 3000,
+      paid: true,
+      completed: true,
+      createdAt: "2026-12-08T15:00:00.000Z",
+      pickupOn: "",
+      items: [{ id: "p1", name: "Marmita", quantity: 2 }],
+    };
+
+    const cashBuilt = buildOrderSheetRows(source, [mixedOrder], "cash");
+    expect(cashBuilt.rows[0].totalCents).toBe(2000);
+    expect(cashBuilt.totalCents).toBe(2000);
+    expect(cashBuilt.totalQuantities).toEqual([2]);
+
+    const pixBuilt = buildOrderSheetRows(source, [mixedOrder], "pix");
+    expect(pixBuilt.rows[0].totalCents).toBe(3000);
+    expect(pixBuilt.totalCents).toBe(3000);
+    expect(pixBuilt.totalQuantities).toEqual([2]);
   });
 
   it("gera planilha Excel (.xlsx) válida com abas Pedidos e Resumo e nome padronizado", async () => {
@@ -189,5 +227,20 @@ describe("planilha de pedidos — validação, períodos e CSV", () => {
     expect(orderSheetFileName(sheet)).toBe(
       "pedidos-doces-de-natal-pendentes-nao-retirados-2026-12-01-a-2026-12-08.xlsx",
     );
+    expect(orderSheetFileName({ ...sheet, status: "cash" })).toBe(
+      "pedidos-doces-de-natal-dinheiro-nao-retirados-2026-12-01-a-2026-12-08.xlsx",
+    );
+    expect(orderSheetFileName({ ...sheet, status: "pix" })).toBe(
+      "pedidos-doces-de-natal-pix-nao-retirados-2026-12-01-a-2026-12-08.xlsx",
+    );
+    const cashBytes = new Uint8Array(
+      await orderSheetXlsx({
+        ...sheet,
+        status: "cash",
+        rows: [{ ...sheet.rows[0], paid: true, totalCents: 1000 }],
+        totalCents: 1000,
+      }),
+    );
+    expect(Array.from(cashBytes.slice(0, 4))).toEqual([0x50, 0x4b, 0x03, 0x04]);
   });
 });

@@ -20,7 +20,7 @@ export const validateEventVersion = (input: unknown) =>
   );
 
 export const orderStatusSchema = z
-  .enum(["all", "pending", "paid"])
+  .enum(["all", "pending", "paid", "cash", "pix"])
   .catch("all");
 export type OrderStatus = z.infer<typeof orderStatusSchema>;
 export const orderFulfillmentFilterSchema = z

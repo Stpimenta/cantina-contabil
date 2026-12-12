@@ -267,4 +267,126 @@ describe("planilhas de pedidos", () => {
     ]);
     expect(firstHalf?.totalQuantities).toEqual([2]);
   });
+
+  it("filtra planilha por dinheiro e Pix, usando somente a parcela correspondente nos pedidos fracionados", async () => {
+    const box = await h.box("Feijoada");
+    const p1 = uuid();
+    const event = await new CreateEventUseCase(h.events, h.boxes).execute(
+      h.actor,
+      {
+        ...eventInput(box.id),
+        name: "Almoço comunitário",
+        products: [{ id: p1, name: "Marmita", icon: "meal", price: "25" }],
+      },
+    );
+    await replenishEvent(h, event);
+
+    const createOrder = new CreateOrderUseCase(h.events);
+    await createOrder.execute(h.actor, event.id, {
+      requestId: uuid(),
+      catalogVersion: 1,
+      customerName: "Ana Dinheiro",
+      note: "",
+      items: [{ productId: p1, quantity: 1 }],
+      total: "25",
+      paid: true,
+      cash: "25",
+      pix: "0",
+    });
+    await createOrder.execute(h.actor, event.id, {
+      requestId: uuid(),
+      catalogVersion: 1,
+      customerName: "Bruno Pix",
+      note: "",
+      items: [{ productId: p1, quantity: 1 }],
+      total: "25",
+      paid: true,
+      cash: "0",
+      pix: "25",
+    });
+    await createOrder.execute(h.actor, event.id, {
+      requestId: uuid(),
+      catalogVersion: 1,
+      customerName: "Carla Fracionado",
+      note: "",
+      items: [{ productId: p1, quantity: 2 }],
+      total: "50",
+      paid: true,
+      cash: "20",
+      pix: "30",
+    });
+    await createOrder.execute(h.actor, event.id, {
+      requestId: uuid(),
+      catalogVersion: 1,
+      customerName: "Diego Gratuito",
+      note: "",
+      items: [{ productId: p1, quantity: 1 }],
+      total: "0",
+      paid: true,
+      cash: "0",
+      pix: "0",
+    });
+    await createOrder.execute(h.actor, event.id, {
+      requestId: uuid(),
+      catalogVersion: 1,
+      customerName: "Eva Pendente",
+      note: "",
+      items: [{ productId: p1, quantity: 1 }],
+      total: "25",
+      paid: false,
+      cash: "0",
+      pix: "0",
+    });
+
+    const getSheet = new GetOrderSheetUseCase(new D1OrderSheetRepository(h.db));
+
+    const cash = await getSheet.execute(h.actor, {
+      source: event.id,
+      status: "cash",
+      period: "all",
+    });
+    expect(
+      cash?.rows.map((r) => ({
+        customerName: r.customerName,
+        totalCents: r.totalCents,
+        quantities: r.quantities,
+      })),
+    ).toEqual([
+      { customerName: "Ana Dinheiro", totalCents: 2500, quantities: [1] },
+      { customerName: "Carla Fracionado", totalCents: 2000, quantities: [2] },
+    ]);
+    expect(cash?.totalCents).toBe(4500);
+    expect(cash?.totalQuantities).toEqual([3]);
+
+    const pix = await getSheet.execute(h.actor, {
+      source: event.id,
+      status: "pix",
+      period: "all",
+    });
+    expect(
+      pix?.rows.map((r) => ({
+        customerName: r.customerName,
+        totalCents: r.totalCents,
+        quantities: r.quantities,
+      })),
+    ).toEqual([
+      { customerName: "Bruno Pix", totalCents: 2500, quantities: [1] },
+      { customerName: "Carla Fracionado", totalCents: 3000, quantities: [2] },
+    ]);
+    expect(pix?.totalCents).toBe(5500);
+    expect(pix?.totalQuantities).toEqual([3]);
+
+    const paid = await getSheet.execute(h.actor, {
+      source: event.id,
+      status: "paid",
+      period: "all",
+    });
+    expect(paid?.rows.map((r) => r.customerName)).toEqual([
+      "Ana Dinheiro",
+      "Bruno Pix",
+      "Carla Fracionado",
+      "Diego Gratuito",
+    ]);
+    expect(paid?.totalCents).toBe(10000);
+  });
 });
