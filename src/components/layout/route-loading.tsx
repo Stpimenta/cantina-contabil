@@ -178,12 +178,25 @@ function LoadingActions({ area }: { area: LoadingArea }) {
       </>
     );
   return (
-    <Button
-      disabled
-      mobileIcon={area === "doacoes" ? undefined : <Icon name="plus" />}
-    >
-      {creation[area]}
-    </Button>
+    <>
+      {area === "movimentacoes" && (
+        <Button
+          disabled
+          variant="neutral"
+          aria-label="Filtros"
+          mobileIcon={<Icon name="filter" />}
+        >
+          <Icon name="filter" />
+          Filtros
+        </Button>
+      )}
+      <Button
+        disabled
+        mobileIcon={area === "doacoes" ? undefined : <Icon name="plus" />}
+      >
+        {creation[area]}
+      </Button>
+    </>
   );
 }
 

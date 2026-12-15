@@ -13,6 +13,7 @@ import { CreateDonationUseCase } from "@/server/donations/use-cases/create-donat
 import { UpdateDonationUseCase } from "@/server/donations/use-cases/update-donation.use-case";
 import { DeleteDonationUseCase } from "@/server/donations/use-cases/delete-donation.use-case";
 import { CreateMovementUseCase } from "@/server/movements/use-cases/create-movement.use-case";
+import { ListMovementsUseCase } from "@/server/movements/use-cases/list-movements.use-case";
 import { UpdateMovementUseCase } from "@/server/movements/use-cases/update-movement.use-case";
 import { DeleteMovementUseCase } from "@/server/movements/use-cases/delete-movement.use-case";
 import { CreateEventUseCase } from "@/server/events/use-cases/create-event.use-case";
@@ -263,6 +264,47 @@ describe("saldos financeiros", () => {
       () => edit.execute(h.actor, { ...input, version: 4 }),
       "MOVEMENT_CHANGED",
     );
+  });
+  it("filtra movimentações por caixa e por tipo", async () => {
+    const a = await h.box("A");
+    const b = await h.box("B");
+    await donate(a.id);
+    await donate(b.id);
+    const aIn = await move(a.id, "20", "incoming");
+    const aOut = await move(a.id, "10", "outgoing");
+    const bIn = await move(b.id, "30", "incoming");
+    const bOut = await move(b.id, "5", "outgoing");
+    await new DeleteMovementUseCase(h.movements, h.boxes).execute(h.actor, {
+      id: bOut.id,
+      version: 1,
+    });
+    const list = new ListMovementsUseCase(h.movements);
+    expect((await list.execute(h.actor, {})).items.map((i) => i.id).sort()).toEqual(
+      [aIn.id, aOut.id, bIn.id].sort(),
+    );
+    expect(
+      (await list.execute(h.actor, { cashBoxId: a.id })).items
+        .map((i) => i.id)
+        .sort(),
+    ).toEqual([aIn.id, aOut.id].sort());
+    expect(
+      (await list.execute(h.actor, { direction: "incoming" })).items
+        .map((i) => i.id)
+        .sort(),
+    ).toEqual([aIn.id, bIn.id].sort());
+    expect(
+      (await list.execute(h.actor, { direction: "outgoing" })).items.map(
+        (i) => i.id,
+      ),
+    ).toEqual([aOut.id]);
+    expect(
+      (
+        await list.execute(h.actor, {
+          cashBoxId: a.id,
+          direction: "incoming",
+        })
+      ).items.map((i) => i.id),
+    ).toEqual([aIn.id]);
   });
   it.each(["reduzir", "excluir", "trocar caixa"])(
     "bloqueia %s de entrada utilizada",

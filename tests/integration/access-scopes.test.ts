@@ -69,6 +69,11 @@ describe("consulta e alteração por caixa/evento", () => {
     );
     expect(movements.total).toBe(1);
     expect(movements.items[0].cashBoxId).toBe(own.id);
+    const forbiddenFilter = await new ListMovementsUseCase(h.movements).execute(
+      s,
+      { cashBoxId: other.id },
+    );
+    expect(forbiddenFilter.total).toBe(0);
     expect(
       (await new ListDonationsUseCase(h.donations).execute(s, {})).total,
     ).toBe(1);

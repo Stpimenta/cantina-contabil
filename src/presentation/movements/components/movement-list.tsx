@@ -26,16 +26,22 @@ import {
   deletionConfirmationMessage,
 } from "@/components/modals/confirmation-modal";
 import { ErrorModal } from "@/components/modals/error-modal";
+import { MovementFilters } from "./movement-filters";
 import { MovementFormModal } from "./movement-form-modal";
 import { MovementSnapshot } from "./movement-snapshot";
+import type { MovementDirectionFilter } from "@/server/movements/inputs/movement.input";
 import styles from "./movement-list.module.css";
 export function MovementList({
   items,
   cashBoxes,
+  cashBoxId = "",
+  direction = "all",
   today,
 }: {
   items: Movement[];
   cashBoxes: { id: string; name: string }[];
+  cashBoxId?: string;
+  direction?: MovementDirectionFilter;
   today: string;
 }) {
   const [editing, setEditing] = useState<Movement | "new" | null>(null);
@@ -48,7 +54,7 @@ export function MovementList({
       "Não foi possível confirmar a exclusão. Confira a lista antes de tentar novamente.",
   });
   const { canWrite } = useCashBoxAccess();
-  cashBoxes = cashBoxes.filter((box) => canWrite(box.id));
+  const writableCashBoxes = cashBoxes.filter((box) => canWrite(box.id));
   return (
     <>
       <PageHeader
@@ -58,15 +64,24 @@ export function MovementList({
         description="Entradas e saídas dos caixas"
         compactActionsOnMobile
         actions={
-          <Button
-            mobileIcon={<Icon name="plus" />}
-            aria-label="Nova movimentação"
-            title="Nova movimentação"
-            disabled={pending || !cashBoxes.length}
-            onClick={() => setEditing("new")}
-          >
-            Nova movimentação
-          </Button>
+          <>
+            <MovementFilters
+              key={`${cashBoxId}:${direction}`}
+              cashBoxes={cashBoxes}
+              cashBoxId={cashBoxId}
+              direction={direction}
+              disabled={pending}
+            />
+            <Button
+              mobileIcon={<Icon name="plus" />}
+              aria-label="Nova movimentação"
+              title="Nova movimentação"
+              disabled={pending || !writableCashBoxes.length}
+              onClick={() => setEditing("new")}
+            >
+              Nova movimentação
+            </Button>
+          </>
         }
       />
       {items.length === 0 && (
@@ -111,7 +126,7 @@ export function MovementList({
       {editing && (
         <MovementFormModal
           movement={editing === "new" ? undefined : editing}
-          cashBoxes={cashBoxes}
+          cashBoxes={writableCashBoxes}
           today={today}
           onClose={() => setEditing(null)}
           onSaved={() => {

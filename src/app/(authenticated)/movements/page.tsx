@@ -10,11 +10,21 @@ export const metadata = { title: "Movimentações" };
 export default async function MovementsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ page?: string }>;
+  searchParams: Promise<{
+    page?: string;
+    cashBoxId?: string;
+    direction?: string;
+  }>;
 }) {
   const session = await createAuth().getSession.execute();
   if (!session) redirect("/login");
   const params = await searchParams;
+  const filters = {
+    page: Number(params.page),
+    cashBoxId: typeof params.cashBoxId === "string" ? params.cashBoxId : "",
+    direction:
+      typeof params.direction === "string" ? params.direction : "all",
+  };
   const result = await executeOperation(
     {
       operation: "movement.list",
@@ -25,9 +35,7 @@ export default async function MovementsPage({
       context: { actorId: session.user.id },
     },
     async () => ({
-      list: await createMovements().list.execute(session, {
-        page: Number(params.page),
-      }),
+      list: await createMovements().list.execute(session, filters),
       cashBoxes: await createMovements().options.execute(session),
     }),
   );
@@ -45,6 +53,8 @@ export default async function MovementsPage({
               }),
             )}
             cashBoxes={result.value.cashBoxes}
+            cashBoxId={result.value.list.filters.cashBoxId}
+            direction={result.value.list.filters.direction}
             today={currentDateInSaoPaulo()}
           />
           <Pagination
@@ -52,6 +62,14 @@ export default async function MovementsPage({
             page={result.value.list.page}
             pageSize={result.value.list.pageSize}
             total={result.value.list.total}
+            filters={{
+              ...(result.value.list.filters.cashBoxId
+                ? { cashBoxId: result.value.list.filters.cashBoxId }
+                : {}),
+              ...(result.value.list.filters.direction !== "all"
+                ? { direction: result.value.list.filters.direction }
+                : {}),
+            }}
           />
         </>
       )}

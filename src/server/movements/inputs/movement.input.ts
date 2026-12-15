@@ -59,8 +59,22 @@ export const validateMovementReference = (input: unknown) =>
     input,
     "MOVEMENT_CHANGED",
   );
+export const movementDirectionFilterSchema = z
+  .enum(["all", "incoming", "outgoing"])
+  .catch("all");
+export type MovementDirectionFilter = z.infer<
+  typeof movementDirectionFilterSchema
+>;
 export const validateMovementList = (input: unknown) =>
-  validateInput(z.object({ page: pageInputSchema }), input, "INVALID_FILTER");
+  validateInput(
+    z.object({
+      page: pageInputSchema,
+      cashBoxId: z.string().trim().catch(""),
+      direction: movementDirectionFilterSchema,
+    }),
+    input,
+    "INVALID_FILTER",
+  );
 
 export const validateMovementReceiptReference = (input: unknown) =>
   validateInput(

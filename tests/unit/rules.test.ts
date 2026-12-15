@@ -12,6 +12,7 @@ import { isDateOnly, parseBrazilianDate } from "@/shared/dates/date-only";
 import { validateDonation } from "@/server/donations/inputs/create-donation.input";
 import {
   validateMovementCreate,
+  validateMovementList,
   validateMovementUpdate,
 } from "@/server/movements/inputs/movement.input";
 import { validateSaveCashBox } from "@/server/cash-boxes/inputs/save-cash-box.input";
@@ -142,6 +143,29 @@ describe("inputs e erros técnicos", () => {
         version: 0,
       }).ok,
     ).toBe(false));
+  it("normaliza filtros de movimentações", () => {
+    const boxId = uuid();
+    expect(validateMovementList({})).toEqual({
+      ok: true,
+      value: { page: 1, cashBoxId: "", direction: "all" },
+    });
+    expect(
+      validateMovementList({
+        page: 2,
+        cashBoxId: ` ${boxId} `,
+        direction: "outgoing",
+      }),
+    ).toEqual({
+      ok: true,
+      value: { page: 2, cashBoxId: boxId, direction: "outgoing" },
+    });
+    expect(
+      validateMovementList({ page: 1, direction: "invalid" }),
+    ).toEqual({
+      ok: true,
+      value: { page: 1, cashBoxId: "", direction: "all" },
+    });
+  });
   it("limita descrição de evento", () => {
     const input = eventInput(uuid());
     expect(

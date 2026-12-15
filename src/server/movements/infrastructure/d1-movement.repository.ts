@@ -1,8 +1,9 @@
-import { and, count, desc, eq, isNull, sql } from "drizzle-orm";
+import { and, count, desc, eq, isNull, sql, type SQL } from "drizzle-orm";
 import type { Database } from "@/shared/infrastructure/database";
 import { hasDatabaseError } from "@/shared/infrastructure/database-error";
 import type { Movement } from "../models/movement.model";
 import type {
+  MovementListFilters,
   MovementRepository,
   MovementWrite,
 } from "../repositories/movement.repository";
@@ -43,8 +44,22 @@ export class D1MovementRepository implements MovementRepository {
         .get()) ?? null
     );
   }
-  async list(page: number, pageSize: number, allowedIds?: string[]) {
-    const condition = and(isNull(movements.deletedAt), allowedIds === undefined ? undefined : sql`${movements.cashBoxId} IN (SELECT value FROM json_each(${JSON.stringify(allowedIds)}))`);
+  async list(
+    page: number,
+    pageSize: number,
+    allowedIds?: string[],
+    filters?: MovementListFilters,
+  ) {
+    const conditions: SQL[] = [isNull(movements.deletedAt)];
+    if (allowedIds !== undefined)
+      conditions.push(
+        sql`${movements.cashBoxId} IN (SELECT value FROM json_each(${JSON.stringify(allowedIds)}))`,
+      );
+    if (filters?.cashBoxId)
+      conditions.push(eq(movements.cashBoxId, filters.cashBoxId));
+    if (filters?.direction && filters.direction !== "all")
+      conditions.push(eq(movements.direction, filters.direction));
+    const condition = and(...conditions);
     const total =
       (
         await this.db
